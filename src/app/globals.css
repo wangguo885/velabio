@@ -1,0 +1,88 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-inter), "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+  --font-serif: var(--font-newsreader), Georgia, "Noto Serif SC", "Songti SC", "Microsoft YaHei", serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-alabaster: #f7f5f0;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f0ede5;
+  --color-line: #e4dfd5;
+  --color-ink: #141615;
+  --color-ink-muted: #5a615d;
+  --color-emerald-clin: #0e7a5f;
+  --color-amber-clin: #b45309;
+  --color-vermilion-clin: #b91c1c;
+  --color-bronze: #9a7b4f;
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: #f7f5f0;
+  color: #141615;
+}
+
+body {
+  background-color: #f7f5f0;
+  color: #141615;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Custom hairline range sliders */
+input[type="range"].clin-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: #e4dfd5;
+  outline: none;
+}
+
+input[type="range"].clin-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: #141615;
+  border: 2.5px solid #f7f5f0;
+  box-shadow: 0 1px 4px rgba(20, 22, 21, 0.28);
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+input[type="range"].clin-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.12);
+}
+
+input[type="range"].clin-slider::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: #141615;
+  border: 2.5px solid #f7f5f0;
+  box-shadow: 0 1px 4px rgba(20, 22, 21, 0.28);
+  cursor: pointer;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #111111 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-card {
+    box-shadow: none !important;
+    border-color: #cccccc !important;
+    break-inside: avoid;
+  }
+}

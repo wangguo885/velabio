@@ -1,0 +1,6 @@
+node_modules
+.next
+qa/screenshots
+launch/media/*.mp4
+docs/research
+.env*.local
