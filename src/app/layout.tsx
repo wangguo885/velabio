@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from 'next';
 import { Inter, JetBrains_Mono, Newsreader } from 'next/font/google';
 import './globals.css';
+import { Analytics } from '@vercel/analytics/next';
+import { LocaleProvider } from '@/components/LocaleProvider';
 import { getSiteUrl } from '@/lib/site';
 
 const inter = Inter({
@@ -104,7 +106,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(softwareSchema) }}
         />
-        {children}
+        <LocaleProvider>{children}</LocaleProvider>
+        <Analytics />
       </body>
     </html>
   );

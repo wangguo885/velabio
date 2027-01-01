@@ -1,27 +1,44 @@
 'use client';
 
 import Link from 'next/link';
-import { ShieldCheck, ArrowUpRight } from 'lucide-react';
+import { ShieldCheck, ArrowUpRight, Sparkles } from 'lucide-react';
+import { useAppContext } from './LocaleProvider';
 import type { Locale, UnitSystem } from '@/lib/clinical/types';
 
 interface HeaderNavProps {
-  locale: Locale;
+  locale?: Locale;
   onLocaleChange?: (next: Locale) => void;
   unitSystem?: UnitSystem;
   onUnitSystemChange?: (next: UnitSystem) => void;
   showUnitToggle?: boolean;
-  activePath?: '/' | '/biomarkers' | '/pricing' | '/share';
+  activePath?: '/' | '/biomarkers' | '/pricing' | '/share' | '/legal';
 }
 
 export function HeaderNav({
-  locale,
+  locale: propLocale,
   onLocaleChange,
-  unitSystem = 'SI',
+  unitSystem: propUnit,
   onUnitSystemChange,
   showUnitToggle = false,
   activePath = '/',
 }: HeaderNavProps) {
+  const ctx = useAppContext();
+  const locale = propLocale ?? ctx.locale;
+  const unitSystem = propUnit ?? ctx.unitSystem;
   const isZh = locale === 'zh';
+
+  const handleLocale = (next: Locale) => {
+    if (onLocaleChange) onLocaleChange(next);
+    else {
+      ctx.setLocale(next);
+      ctx.setUnitSystem(next === 'zh' ? 'SI' : 'US');
+    }
+  };
+
+  const handleUnit = (next: UnitSystem) => {
+    if (onUnitSystemChange) onUnitSystemChange(next);
+    else ctx.setUnitSystem(next);
+  };
 
   return (
     <header className="no-print sticky top-0 z-40 border-b border-line bg-alabaster/92 backdrop-blur-md">
@@ -69,12 +86,19 @@ export function HeaderNav({
         </nav>
 
         <div className="flex items-center gap-2 shrink-0">
-          <span className="hidden lg:inline-flex items-center gap-1.5 rounded-full border border-emerald-clin/25 bg-emerald-clin/8 px-2.5 py-1 text-[11px] font-medium text-emerald-clin">
-            <ShieldCheck className="h-3.5 w-3.5" />
-            {isZh ? '纯本地零上传' : '100% On-Device'}
-          </span>
+          {ctx.license.active ? (
+            <span className="hidden sm:inline-flex items-center gap-1 rounded-full border border-bronze/35 bg-bronze/12 px-2.5 py-1 text-[11px] font-semibold text-bronze">
+              <Sparkles className="h-3.5 w-3.5" />
+              {ctx.license.tier === 'clinic' ? (ctx.license.brand || 'Clinic') : 'PRO'}
+            </span>
+          ) : (
+            <span className="hidden lg:inline-flex items-center gap-1.5 rounded-full border border-emerald-clin/25 bg-emerald-clin/8 px-2.5 py-1 text-[11px] font-medium text-emerald-clin">
+              <ShieldCheck className="h-3.5 w-3.5" />
+              {isZh ? '纯本地零上传' : '100% On-Device'}
+            </span>
+          )}
 
-          {showUnitToggle && onUnitSystemChange && (
+          {showUnitToggle && (
             <div
               className="flex items-center rounded-full border border-line bg-surface p-0.5 text-[11px] font-mono font-medium"
               role="group"
@@ -83,7 +107,7 @@ export function HeaderNav({
               <button
                 type="button"
                 data-testid="unit-si"
-                onClick={() => onUnitSystemChange('SI')}
+                onClick={() => handleUnit('SI')}
                 className={`rounded-full px-2.5 py-1 transition-colors cursor-pointer ${
                   unitSystem === 'SI' ? 'bg-ink text-alabaster' : 'text-ink-muted hover:text-ink'
                 }`}
@@ -93,7 +117,7 @@ export function HeaderNav({
               <button
                 type="button"
                 data-testid="unit-us"
-                onClick={() => onUnitSystemChange('US')}
+                onClick={() => handleUnit('US')}
                 className={`rounded-full px-2.5 py-1 transition-colors cursor-pointer ${
                   unitSystem === 'US' ? 'bg-ink text-alabaster' : 'text-ink-muted hover:text-ink'
                 }`}
@@ -103,16 +127,14 @@ export function HeaderNav({
             </div>
           )}
 
-          {onLocaleChange && (
-            <button
-              type="button"
-              data-testid="locale-toggle"
-              onClick={() => onLocaleChange(isZh ? 'en' : 'zh')}
-              className="rounded-full border border-line bg-surface px-3 py-1.5 text-[12px] font-medium text-ink transition-colors hover:border-ink/40 cursor-pointer"
-            >
-              {isZh ? 'EN' : '中文'}
-            </button>
-          )}
+          <button
+            type="button"
+            data-testid="locale-toggle"
+            onClick={() => handleLocale(isZh ? 'en' : 'zh')}
+            className="rounded-full border border-line bg-surface px-3 py-1.5 text-[12px] font-medium text-ink transition-colors hover:border-ink/40 cursor-pointer"
+          >
+            {isZh ? 'EN' : '中文'}
+          </button>
         </div>
       </div>
 

@@ -3,6 +3,11 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
+  webpack: (config) => {
+    // Prevent pdfjs-dist optional Node canvas import errors
+    config.resolve.alias.canvas = false;
+    return config;
+  },
   async headers() {
     return [
       {

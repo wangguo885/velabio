@@ -212,3 +212,86 @@ test('Share URL encodes zero raw biomarkers (P2 privacy) and resists malformed/X
   assert.equal(sanitized.scores.m, 1);
   assert.ok(['elite_longevity', 'biological_youth', 'on_track', 'hidden_gap', 'accelerated_aging'].includes(sanitized.tier));
 });
+
+test('Missing core biomarker detection sets isEstimated transparently', () => {
+  const partial = calculatePhenoAge({
+    age: 36,
+    sex: 'male',
+    valuesSi: {
+      albumin: 45,
+      creatinine: 80,
+      glucose: 4.9,
+      // crp and alp omitted intentionally
+      lymphocytePct: 31,
+      mcv: 88,
+      rdw: 12.6,
+      wbc: 5.5,
+    },
+  });
+  assert.equal(partial.isEstimated, true);
+  assert.deepEqual(partial.missingCoreKeys.sort(), ['alp', 'crp']);
+
+  const complete = calculatePhenoAge({
+    age: 36,
+    sex: 'male',
+    valuesSi: {
+      albumin: 45,
+      creatinine: 80,
+      glucose: 4.9,
+      crp: 0.6,
+      lymphocytePct: 31,
+      mcv: 88,
+      rdw: 12.6,
+      alp: 62,
+      wbc: 5.5,
+    },
+  });
+  assert.equal(complete.isEstimated, false);
+  assert.equal(complete.missingCoreKeys.length, 0);
+});
+
+test('Sex-specific reference & optimal ranges differentiate Male vs Female creatinine', () => {
+  const reportMale = buildClinicalReport({
+    age: 35,
+    sex: 'male',
+    valuesSi: { creatinine: 85 },
+  });
+  const reportFemale = buildClinicalReport({
+    age: 35,
+    sex: 'female',
+    valuesSi: { creatinine: 85 },
+  });
+  const mCr = reportMale.evaluations.find((e) => e.key === 'creatinine')!;
+  const fCr = reportFemale.evaluations.find((e) => e.key === 'creatinine')!;
+  assert.equal(mCr.status, 'optimal');
+  assert.equal(fCr.status, 'elevated_risk');
+});
+
+test('Hardened parser handles <0.5 CRP, comma-grouped WBC/PLT, uIU/mL insulin, and inline ref ranges', () => {
+  const messy = `
+超敏C反应蛋白 (0-3.0 mg/L): < 0.5 mg/L
+WBC: 6,200 /uL
+Platelets: 245,000 /uL
+空腹胰岛素: 7.2 µIU/mL
+空腹血糖 (3.9-6.1 mmol/L) 5.4 mmol/L
+`;
+  const res = parseLabReportText(messy, 'SI');
+  const map = new Map(res.fields.map((f) => [f.key, f]));
+
+  const crp = map.get('crp')!;
+  assert.ok(crp, 'Missing crp');
+  assert.equal(crp.belowLimit, true);
+  assert.ok(crp.valueSi > 0.25 && crp.valueSi < 0.35, `Expected ~0.30, got ${crp.valueSi}`);
+
+  const wbc = map.get('wbc')!;
+  assert.ok(wbc && Math.abs(wbc.valueSi - 6.2) < 0.01, `Expected WBC 6.2, got ${wbc?.valueSi}`);
+
+  const plt = map.get('platelets')!;
+  assert.ok(plt && Math.abs(plt.valueSi - 245) < 0.01, `Expected PLT 245, got ${plt?.valueSi}`);
+
+  const ins = map.get('fastingInsulin')!;
+  assert.ok(ins && Math.abs(ins.valueSi - 7.2 * 6.945) < 0.2, `Expected ~50 pmol/L, got ${ins?.valueSi}`);
+
+  const glu = map.get('glucose')!;
+  assert.ok(glu && Math.abs(glu.valueSi - 5.4) < 0.01, `Expected GLU 5.4 (not ref range 3.9), got ${glu?.valueSi}`);
+});

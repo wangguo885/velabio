@@ -1,22 +1,43 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import crypto from 'node:crypto';
+import { checkRateLimit, isHoneypotTriggered } from '@/lib/server/rateLimit';
+import { notifyOwner } from '@/lib/server/notify';
 
 const InquirySchema = z.object({
   email: z.string().email(),
   tier: z.enum(['founding_annual', 'founding_lifetime', 'clinic_pilot']),
   orgName: z.string().max(120).optional().default(''),
   seats: z.number().int().min(1).max(5000).optional(),
-  locale: z.enum(['zh', 'en']).optional().default('en'),
+  locale: z.enum(['zh', 'en']).optional().default('zh'),
   notes: z.string().max(500).optional().default(''),
+  website: z.string().max(200).optional().default(''),
 });
 
+const TIER_LABELS: Record<string, string> = {
+  founding_annual: '个人 Pro 年付意向',
+  founding_lifetime: '创始终身买断意向',
+  clinic_pilot: '诊所 / 企业试点合作',
+};
+
 export async function POST(req: Request) {
+  const rl = checkRateLimit(req, 'inquiry', 10, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: '请求过于频繁，请稍后再试 / Too many requests' },
+      { status: 429, headers: { 'Retry-After': String(rl.retryAfterSec) } }
+    );
+  }
+
   let body: unknown;
   try {
     body = await req.json();
   } catch {
     return NextResponse.json({ error: 'Invalid JSON payload' }, { status: 400 });
+  }
+
+  if (isHoneypotTriggered(body)) {
+    return NextResponse.json({ ok: true, referenceId: 'VB-FILTERED', mode: 'recorded' });
   }
 
   const parsed = InquirySchema.safeParse(body);
@@ -28,41 +49,34 @@ export async function POST(req: Request) {
   }
 
   const referenceId = `VB-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
-  const payload = {
+  const data = parsed.data;
+
+  const notifyRes = await notifyOwner({
+    type: 'inquiry',
     referenceId,
-    receivedAt: new Date().toISOString(),
-    ...parsed.data,
-  };
-
-  let forwarded = false;
-  const webhookUrl = process.env.LEAD_WEBHOOK_URL;
-  if (webhookUrl && webhookUrl.startsWith('https://')) {
-    try {
-      const res = await fetch(webhookUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          text: `[VelaBio Inquiry] ${referenceId} | ${payload.tier} | ${payload.email} | ${payload.orgName}`,
-          ...payload,
-        }),
-      });
-      forwarded = res.ok;
-    } catch {
-      forwarded = false;
-    }
-  }
-
-  // Non-PHI business inquiry log only (P2 compliant — zero blood biomarker fields)
-  console.log('[velabio:inquiry]', JSON.stringify({ referenceId, tier: payload.tier, seats: payload.seats, forwarded }));
+    title: TIER_LABELS[data.tier] || '新客户意向登记',
+    tier: data.tier,
+    contact: data.email,
+    orgName: data.orgName || undefined,
+    notes: data.notes || (data.seats ? `预计席位数: ${data.seats}` : undefined),
+    issueCommand:
+      data.tier === 'clinic_pilot'
+        ? `npm run issue-key -- --email ${data.email} --tier clinic --brand "${data.orgName || 'PartnerClinic'}"`
+        : undefined,
+  });
 
   return NextResponse.json({
     ok: true,
     referenceId,
     mode: 'recorded',
-    forwarded,
+    forwarded: notifyRes.wecomSent || notifyRes.emailSent || notifyRes.webhookSent,
+    channels: {
+      wecom: notifyRes.wecomSent,
+      email: notifyRes.emailSent,
+    },
     message:
-      payload.locale === 'zh'
-        ? `已登记非扣款意向单（编号 ${referenceId}），不会计入实收金额。`
+      data.locale === 'zh'
+        ? `已登记意向单（编号 ${referenceId}），不会产生扣款。我们会第一时间联系您。`
         : `Inquiry recorded (${referenceId}). No payment has been charged.`,
   });
 }

@@ -11,8 +11,9 @@ interface AliasRule {
   };
 }
 
-const NUM_CAPTURE = '([0-9]+(?:\\.[0-9]+)?)';
-const UNIT_CAPTURE = '\\s*(mmol\\/l|mg\\/dl|g\\/dl|g\\/l|umol\\/l|µmol\\/l|μmol\\/l|mg\\/l|u\\/l|iu\\/l|fl|%|10\\^9\\/l|10\\^3\\/ul|10\\^3\\/µl|x10e9\\/l|k\\/ul|pmol\\/l|uu\\/ml|µu\\/ml|μu\\/ml)?';
+const CMP_CAPTURE = '([<≤＜]\\s*)?';
+const NUM_CAPTURE = '((?:\\d{1,3}(?:,\\d{3})+)|\\d+(?:\\.\\d+)?)';
+const UNIT_CAPTURE = '\\s*(mmol\\/l|mg\\/dl|g\\/dl|g\\/l|umol\\/l|µmol\\/l|μmol\\/l|mg\\/l|u\\/l|iu\\/l|fl|%|10\\^9\\/l|10\\^3\\/ul|10\\^3\\/µl|x10e9\\/l|k\\/ul|\\/ul|\\/µl|pmol\\/l|miu\\/l|mu\\/l|uiu\\/ml|µiu\\/ml|μiu\\/ml|uu\\/ml|µu\\/ml|μu\\/ml)?';
 
 function cleanLine(line: string): string {
   return line
@@ -20,6 +21,8 @@ function cleanLine(line: string): string {
     .replace(/[（]/g, '(')
     .replace(/[）]/g, ')')
     .replace(/[↑↓⬆⬇\*]/g, ' ')
+    // Strip inline parenthesized reference ranges so they aren't parsed as results (e.g. GLU (3.9-6.1) 5.4)
+    .replace(/\(\s*\d+(?:\.\d+)?\s*[-~～—]\s*\d+(?:\.\d+)?\s*[^)]*\)/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -109,7 +112,17 @@ const ALIAS_RULES: AliasRule[] = [
   {
     key: 'wbc',
     patterns: [/白细胞(?:计数|总数)?|\bwhite\s+blood\s+cell|\bwbc\b/i],
-    detectUnit: (val) => ({ valueSi: val, detectedUnit: '10⁹/L' }),
+    detectUnit: (val, u) => {
+      if (val > 100 || (val > 50 && (u === '/ul' || u === '/µl'))) {
+        const normalized = val / 1000;
+        return {
+          valueSi: normalized,
+          detectedUnit: '10⁹/L',
+          note: `${val.toLocaleString('en-US')} /µL → ${normalized.toFixed(2)} 10⁹/L`,
+        };
+      }
+      return { valueSi: val, detectedUnit: '10⁹/L' };
+    },
   },
   {
     key: 'hba1c',
@@ -120,17 +133,27 @@ const ALIAS_RULES: AliasRule[] = [
     key: 'fastingInsulin',
     patterns: [/空腹胰岛素|\binsulin\b|\bins\b/i],
     detectUnit: (val, u, pref) => {
-      if (u.includes('pmol') || (!u && val > 30)) {
+      if (u.includes('pmol') || (!u && val > 35)) {
         return { valueSi: val, detectedUnit: 'pmol/L' };
       }
-      if (u.includes('uu') || u.includes('µu') || u.includes('μu') || (!u && pref === 'US')) {
+      if (
+        u.includes('miu') ||
+        u.includes('mu/l') ||
+        u.includes('uiu') ||
+        u.includes('µiu') ||
+        u.includes('μiu') ||
+        u.includes('uu') ||
+        u.includes('µu') ||
+        u.includes('μu') ||
+        (!u && pref === 'US')
+      ) {
         return {
           valueSi: usToSi('fastingInsulin', val),
-          detectedUnit: 'µU/mL',
-          note: `${val} µU/mL → ${(val * 6.945).toFixed(1)} pmol/L`,
+          detectedUnit: u.includes('miu') ? 'mIU/L' : 'µIU/mL',
+          note: `${val} ${u.includes('miu') ? 'mIU/L' : 'µIU/mL'} → ${(val * 6.945).toFixed(1)} pmol/L`,
         };
       }
-      return { valueSi: usToSi('fastingInsulin', val), detectedUnit: 'µU/mL' };
+      return { valueSi: usToSi('fastingInsulin', val), detectedUnit: 'µIU/mL' };
     },
   },
   {
@@ -216,7 +239,17 @@ const ALIAS_RULES: AliasRule[] = [
   {
     key: 'platelets',
     patterns: [/血小板(?:计数)?|\bplatelets?\b|\bplt\b/i],
-    detectUnit: (val) => ({ valueSi: val, detectedUnit: '10⁹/L' }),
+    detectUnit: (val) => {
+      if (val > 5000) {
+        const normalized = val / 1000;
+        return {
+          valueSi: normalized,
+          detectedUnit: '10⁹/L',
+          note: `${val.toLocaleString('en-US')} /µL → ${normalized.toFixed(0)} 10⁹/L`,
+        };
+      }
+      return { valueSi: val, detectedUnit: '10⁹/L' };
+    },
   },
 ];
 
@@ -248,24 +281,34 @@ export function parseLabReportText(rawText: string, preferredUnitSystem: UnitSys
         if (rule.key === 'rdw' && /rdw[\s-]*sd/i.test(line)) continue;
 
         const after = line.slice(hit.index + hit[0].length);
-        const valueRegex = new RegExp(`^[^0-9]{0,28}${NUM_CAPTURE}${UNIT_CAPTURE}`, 'i');
+        const valueRegex = new RegExp(`^[^0-9<≤＜]{0,28}${CMP_CAPTURE}${NUM_CAPTURE}${UNIT_CAPTURE}`, 'i');
         const vm = valueRegex.exec(after);
         if (!vm) continue;
 
-        const rawValue = Number.parseFloat(vm[1]);
+        const belowLimit = Boolean(vm[1]);
+        const rawValue = Number.parseFloat(vm[2].replace(/,/g, ''));
         if (!Number.isFinite(rawValue) || rawValue <= 0) continue;
 
-        const unitText = (vm[2] || '').toLowerCase().replace(/\s+/g, '');
+        const unitText = (vm[3] || '').toLowerCase().replace(/\s+/g, '');
         const converted = rule.detectUnit(rawValue, unitText, preferredUnitSystem);
+
+        let finalSi = converted.valueSi;
+        let note = converted.note;
+        if (belowLimit && rule.key === 'crp') {
+          const est = Math.max(0.05, Number((converted.valueSi * 0.6).toFixed(2)));
+          note = `< ${rawValue} ${converted.detectedUnit} → 低于检测下限，按 ${est.toFixed(2)} mg/L 估算`;
+          finalSi = est;
+        }
 
         fields.push({
           key: rule.key,
           rawValue,
           detectedUnit: converted.detectedUnit,
-          valueSi: Number(converted.valueSi.toFixed(4)),
-          confidence: unitText ? 'high' : 'medium',
+          valueSi: Number(finalSi.toFixed(4)),
+          confidence: unitText && !belowLimit ? 'high' : 'medium',
           sourceLine: line.slice(0, 72),
-          autoUnitNote: converted.note,
+          autoUnitNote: note,
+          belowLimit,
         });
         seen.add(rule.key);
         matched = true;

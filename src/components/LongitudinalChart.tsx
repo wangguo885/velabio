@@ -7,10 +7,11 @@ import type { Locale, SavedLabEntry } from '@/lib/clinical/types';
 interface LongitudinalChartProps {
   history: SavedLabEntry[];
   locale: Locale;
-  onSeedDemoHistory: () => void;
+  isDemo?: boolean;
+  onSeedDemoHistory?: () => void;
 }
 
-export function LongitudinalChart({ history, locale, onSeedDemoHistory }: LongitudinalChartProps) {
+export function LongitudinalChart({ history, locale, isDemo = false, onSeedDemoHistory }: LongitudinalChartProps) {
   const isZh = locale === 'zh';
 
   const points = [...history]
@@ -30,20 +31,28 @@ export function LongitudinalChart({ history, locale, onSeedDemoHistory }: Longit
       <section className="no-print rounded-3xl border border-line bg-surface p-5 sm:p-7 flex flex-wrap items-center justify-between gap-4">
         <div>
           <p className="text-[11px] font-mono uppercase tracking-[0.16em] text-bronze">
-            {isZh ? '多期纵向追踪' : 'Longitudinal Lab Trend'}
+            {isZh
+              ? isDemo
+                ? '示例病例趋势（不影响您的个人档案）'
+                : '多期纵向追踪'
+              : isDemo
+              ? 'Sample Trend (Your Personal Vault Is Untouched)'
+              : 'Longitudinal Lab Trend'}
           </p>
           <h3 className="font-serif text-xl font-medium text-ink mt-0.5">
             {isZh ? '记录两次以上血检，自动绘制逆龄轨迹曲线' : 'Track Your Biological Age Trajectory Over Time'}
           </h3>
         </div>
-        <button
-          type="button"
-          onClick={onSeedDemoHistory}
-          className="inline-flex items-center gap-1.5 rounded-full border border-line bg-alabaster px-4 py-2 text-[12.5px] font-medium text-ink hover:border-ink cursor-pointer"
-        >
-          <TrendingDown className="h-4 w-4 text-emerald-clin" />
-          {isZh ? '载入 12 个月趋势示例' : 'Load 12-Month Sample Trend'}
-        </button>
+        {onSeedDemoHistory && (
+          <button
+            type="button"
+            onClick={onSeedDemoHistory}
+            className="inline-flex items-center gap-1.5 rounded-full border border-line bg-alabaster px-4 py-2 text-[12.5px] font-medium text-ink hover:border-ink cursor-pointer"
+          >
+            <TrendingDown className="h-4 w-4 text-emerald-clin" />
+            {isZh ? '预览 12 个月趋势示例' : 'Preview 12-Month Sample Trend'}
+          </button>
+        )}
       </section>
     );
   }
@@ -79,7 +88,13 @@ export function LongitudinalChart({ history, locale, onSeedDemoHistory }: Longit
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
         <div>
           <p className="text-[11px] font-mono uppercase tracking-[0.16em] text-bronze">
-            {isZh ? '多期纵向追踪' : 'Longitudinal Lab Trend'}
+            {isZh
+              ? isDemo
+                ? '示例病例趋势（不影响您的个人档案）'
+                : '多期纵向追踪'
+              : isDemo
+              ? 'Sample Trend (Your Personal Vault Is Untouched)'
+              : 'Longitudinal Lab Trend'}
           </p>
           <h3 className="font-serif text-xl font-medium text-ink mt-0.5">
             {isZh ? '生物年龄 vs 日历年龄演进曲线' : 'PhenoAge vs Chronological Age'}

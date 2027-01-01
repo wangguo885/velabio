@@ -1,4 +1,4 @@
-import { BIOMARKER_MAP, CORE_KEYS, SYSTEM_META } from './biomarkers';
+import { BIOMARKER_MAP, CORE_KEYS, getBiomarkerRanges, SYSTEM_META } from './biomarkers';
 import type {
   BiomarkerContribution,
   BiomarkerEvaluation,
@@ -102,18 +102,19 @@ function computeRawLevine(age: number, core: ReturnType<typeof sanitizeCoreInput
   return { xb, mortality10Yr, rawPhenoAge };
 }
 
-export function evaluateBiomarker(key: BiomarkerKey, rawValSi: number): BiomarkerEvaluation {
+export function evaluateBiomarker(key: BiomarkerKey, rawValSi: number, sex: Sex = 'male'): BiomarkerEvaluation {
   const def = BIOMARKER_MAP[key];
-  const valueSi = clamp(toSafePositive(rawValSi, (def.optimalRangeSi.min + def.optimalRangeSi.max) / 2, 0), 0, def.sliderMaxSi * 5);
-  const inHospitalRange = valueSi >= def.hospitalRangeSi.min && valueSi <= def.hospitalRangeSi.max;
-  const inOptimalRange = valueSi >= def.optimalRangeSi.min && valueSi <= def.optimalRangeSi.max;
+  const { hospitalRangeSi, optimalRangeSi } = getBiomarkerRanges(key, sex);
+  const valueSi = clamp(toSafePositive(rawValSi, (optimalRangeSi.min + optimalRangeSi.max) / 2, 0), 0, def.sliderMaxSi * 5);
+  const inHospitalRange = valueSi >= hospitalRangeSi.min && valueSi <= hospitalRangeSi.max;
+  const inOptimalRange = valueSi >= optimalRangeSi.min && valueSi <= optimalRangeSi.max;
 
   let status: BiomarkerStatus;
   if (inOptimalRange) {
     status = 'optimal';
   } else if (
-    (def.direction === 'lower_better' && valueSi < def.optimalRangeSi.min) ||
-    (def.direction === 'higher_better' && valueSi > def.optimalRangeSi.max)
+    (def.direction === 'lower_better' && valueSi < optimalRangeSi.min) ||
+    (def.direction === 'higher_better' && valueSi > optimalRangeSi.max)
   ) {
     status = 'optimal';
   } else if (inHospitalRange) {
@@ -128,15 +129,16 @@ export function evaluateBiomarker(key: BiomarkerKey, rawValSi: number): Biomarke
   return { key, valueSi, status, inHospitalRange, inOptimalRange, positionPct };
 }
 
-function getOptimalTargetSi(key: BiomarkerKey): number {
+function getOptimalTargetSi(key: BiomarkerKey, sex: Sex = 'male'): number {
   const def = BIOMARKER_MAP[key];
+  const { optimalRangeSi } = getBiomarkerRanges(key, sex);
   if (def.direction === 'lower_better') {
-    return def.optimalRangeSi.min + (def.optimalRangeSi.max - def.optimalRangeSi.min) * 0.55;
+    return optimalRangeSi.min + (optimalRangeSi.max - optimalRangeSi.min) * 0.55;
   }
   if (def.direction === 'higher_better') {
-    return def.optimalRangeSi.min + (def.optimalRangeSi.max - def.optimalRangeSi.min) * 0.65;
+    return optimalRangeSi.min + (optimalRangeSi.max - optimalRangeSi.min) * 0.65;
   }
-  return (def.optimalRangeSi.min + def.optimalRangeSi.max) / 2;
+  return (optimalRangeSi.min + optimalRangeSi.max) / 2;
 }
 
 function classifyTier(accel: number, suboptimalDespiteNormal: number): LongevityTier {
@@ -158,6 +160,16 @@ function estimateCohortPercentile(accel: number): number {
 
 export function calculatePhenoAge(input: LabPanelInput): PhenoAgeResult {
   const chronologicalAge = clamp(toSafePositive(input.age, 35), 18, 100);
+  const sex = input.sex ?? 'male';
+  const missingCoreKeys = CORE_KEYS.filter((k) => {
+    const val = input.valuesSi[k];
+    if (k === 'crp') {
+      return typeof val !== 'number' || !Number.isFinite(val) || val < 0;
+    }
+    return typeof val !== 'number' || !Number.isFinite(val) || val <= 0;
+  });
+  const isEstimated = missingCoreKeys.length > 0;
+
   const core = sanitizeCoreInput(input.valuesSi);
   const { xb, mortality10Yr, rawPhenoAge } = computeRawLevine(chronologicalAge, core);
 
@@ -176,7 +188,7 @@ export function calculatePhenoAge(input: LabPanelInput): PhenoAgeResult {
       key === 'crp'
         ? core.crpMgL
         : (core[key as keyof typeof core] as number);
-    return evaluateBiomarker(key, val);
+    return evaluateBiomarker(key, val, sex);
   });
 
   const hospitalNormalCount = coreEvaluations.filter((e) => e.inHospitalRange).length;
@@ -185,7 +197,7 @@ export function calculatePhenoAge(input: LabPanelInput): PhenoAgeResult {
   ).length;
 
   const contributions: BiomarkerContribution[] = CORE_KEYS.map((key) => {
-    const optTargetSi = getOptimalTargetSi(key);
+    const optTargetSi = getOptimalTargetSi(key, sex);
     const modifiedCore = { ...core };
     if (key === 'crp') {
       modifiedCore.crpMgL = optTargetSi;
@@ -216,6 +228,8 @@ export function calculatePhenoAge(input: LabPanelInput): PhenoAgeResult {
     tier: classifyTier(phenoAgeAccel, suboptimalDespiteNormalCount),
     outOfRangeWarning,
     clampedDisplay,
+    missingCoreKeys,
+    isEstimated,
     hospitalNormalCount,
     totalCoreEvaluated: CORE_KEYS.length,
     suboptimalDespiteNormalCount,
@@ -566,18 +580,19 @@ export function calculateDerivedIndices(input: LabPanelInput): DerivedIndexResul
   return results;
 }
 
-function markerQualityScore(ev: BiomarkerEvaluation): number {
+function markerQualityScore(ev: BiomarkerEvaluation, sex: Sex = 'male'): number {
   const def = BIOMARKER_MAP[ev.key];
-  const { min, max } = def.optimalRangeSi;
+  const { hospitalRangeSi, optimalRangeSi } = getBiomarkerRanges(ev.key, sex);
+  const { min, max } = optimalRangeSi;
   if (ev.status === 'optimal') return 95;
   const dist =
     ev.valueSi < min ? min - ev.valueSi : ev.valueSi > max ? ev.valueSi - max : 0;
-  const span = Math.max(def.hospitalRangeSi.max - def.hospitalRangeSi.min, 1e-6);
+  const span = Math.max(hospitalRangeSi.max - hospitalRangeSi.min, 1e-6);
   const penalty = Math.min((dist / span) * 68, 65);
   return clamp(Math.round(92 - penalty), 28, 92);
 }
 
-export function calculateSystemScores(evaluations: BiomarkerEvaluation[]): SystemScore[] {
+export function calculateSystemScores(evaluations: BiomarkerEvaluation[], sex: Sex = 'male'): SystemScore[] {
   const systems: BiomarkerSystem[] = [
     'metabolic',
     'inflammatory',
@@ -591,7 +606,7 @@ export function calculateSystemScores(evaluations: BiomarkerEvaluation[]): Syste
     const score =
       items.length === 0
         ? 78
-        : Math.round(items.reduce((sum, item) => sum + markerQualityScore(item), 0) / items.length);
+        : Math.round(items.reduce((sum, item) => sum + markerQualityScore(item, sex), 0) / items.length);
     return {
       system: sys,
       labelEn: SYSTEM_META[sys].labelEn,
@@ -774,10 +789,10 @@ export function buildClinicalReport(input: LabPanelInput): ClinicalReport {
   const phenoAge = calculatePhenoAge(input);
   const evaluations: BiomarkerEvaluation[] = Object.entries(input.valuesSi)
     .filter(([k, val]) => k in BIOMARKER_MAP && typeof val === 'number' && Number.isFinite(val))
-    .map(([k, val]) => evaluateBiomarker(k as BiomarkerKey, val as number));
+    .map(([k, val]) => evaluateBiomarker(k as BiomarkerKey, val as number, input.sex));
 
   const derivedIndices = calculateDerivedIndices(input);
-  const systemScores = calculateSystemScores(evaluations);
+  const systemScores = calculateSystemScores(evaluations, input.sex);
   const protocol = generateProtocol(phenoAge, evaluations, derivedIndices);
   const apobDiscordance = derivedIndices.some((d) => d.discordanceFlag);
 

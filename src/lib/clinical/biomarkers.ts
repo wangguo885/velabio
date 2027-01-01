@@ -77,8 +77,10 @@ export const BIOMARKERS: BiomarkerDefinition[] = [
     usToSi: 88.401,
     decimalsSi: 1,
     decimalsUs: 2,
-    hospitalRangeSi: { min: 53, max: 115 },
-    optimalRangeSi: { min: 62, max: 88 },
+    hospitalRangeSi: { min: 57, max: 111 },
+    optimalRangeSi: { min: 66, max: 88 },
+    femaleHospitalRangeSi: { min: 44, max: 80 },
+    femaleOptimalRangeSi: { min: 50, max: 72 },
     sliderMinSi: 35,
     sliderMaxSi: 160,
     sliderStepSi: 1,
@@ -321,8 +323,10 @@ export const BIOMARKERS: BiomarkerDefinition[] = [
     usToSi: 0.02586,
     decimalsSi: 2,
     decimalsUs: 0,
-    hospitalRangeSi: { min: 1.0, max: 2.2 },
-    optimalRangeSi: { min: 1.4, max: 2.1 },
+    hospitalRangeSi: { min: 1.0, max: 2.1 },
+    optimalRangeSi: { min: 1.35, max: 2.1 },
+    femaleHospitalRangeSi: { min: 1.15, max: 2.3 },
+    femaleOptimalRangeSi: { min: 1.55, max: 2.3 },
     sliderMinSi: 0.6,
     sliderMaxSi: 3.0,
     sliderStepSi: 0.05,
@@ -409,8 +413,10 @@ export const BIOMARKERS: BiomarkerDefinition[] = [
     usToSi: 1,
     decimalsSi: 0,
     decimalsUs: 0,
-    hospitalRangeSi: { min: 13, max: 40 },
+    hospitalRangeSi: { min: 15, max: 40 },
     optimalRangeSi: { min: 14, max: 25 },
+    femaleHospitalRangeSi: { min: 13, max: 35 },
+    femaleOptimalRangeSi: { min: 12, max: 22 },
     sliderMinSi: 8,
     sliderMaxSi: 120,
     sliderStepSi: 1,
@@ -431,8 +437,10 @@ export const BIOMARKERS: BiomarkerDefinition[] = [
     usToSi: 1,
     decimalsSi: 0,
     decimalsUs: 0,
-    hospitalRangeSi: { min: 7, max: 45 },
+    hospitalRangeSi: { min: 9, max: 50 },
     optimalRangeSi: { min: 10, max: 25 },
+    femaleHospitalRangeSi: { min: 7, max: 40 },
+    femaleOptimalRangeSi: { min: 8, max: 19 },
     sliderMinSi: 5,
     sliderMaxSi: 140,
     sliderStepSi: 1,
@@ -497,6 +505,14 @@ export const BIOMARKER_MAP: Record<BiomarkerKey, BiomarkerDefinition> = BIOMARKE
 
 export const CORE_KEYS: BiomarkerKey[] = BIOMARKERS.filter((b) => b.core).map((b) => b.key);
 export const EXTENDED_KEYS: BiomarkerKey[] = BIOMARKERS.filter((b) => !b.core).map((b) => b.key);
+
+export function getBiomarkerRanges(key: BiomarkerKey, sex: 'male' | 'female' = 'male') {
+  const def = BIOMARKER_MAP[key];
+  return {
+    hospitalRangeSi: sex === 'female' && def.femaleHospitalRangeSi ? def.femaleHospitalRangeSi : def.hospitalRangeSi,
+    optimalRangeSi: sex === 'female' && def.femaleOptimalRangeSi ? def.femaleOptimalRangeSi : def.optimalRangeSi,
+  };
+}
 
 export const BIOMARKER_GUIDES: BiomarkerGuide[] = [
   {

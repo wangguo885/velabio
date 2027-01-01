@@ -1,6 +1,7 @@
 'use client';
 
-import { AlertTriangle, Award, Share2, TrendingDown, TrendingUp } from 'lucide-react';
+import { AlertTriangle, Award, Info, Share2, TrendingDown, TrendingUp } from 'lucide-react';
+import { BIOMARKER_MAP } from '@/lib/clinical/biomarkers';
 import type { ClinicalReport, Locale } from '@/lib/clinical/types';
 import { getTierLabel } from '@/lib/clinical/share';
 
@@ -162,7 +163,7 @@ export function BioAgeHeroCard({ report, locale, onOpenShare }: BioAgeHeroCardPr
 
             <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-4">
               <span className="text-[11px] font-mono uppercase tracking-[0.14em] text-ink-muted">
-                {isZh ? '生物年龄' : 'PhenoAge'}
+                {isZh ? (pa.isEstimated ? '生物年龄 (估算)' : '生物年龄') : (pa.isEstimated ? 'PhenoAge (est.)' : 'PhenoAge')}
               </span>
               <span
                 data-testid="phenoage-value"
@@ -257,6 +258,26 @@ export function BioAgeHeroCard({ report, locale, onOpenShare }: BioAgeHeroCardPr
               {isZh
                 ? `您有 ${pa.hospitalNormalCount}/${pa.totalCoreEvaluated} 项核心指标落在医院「防病参考值」内，但其中 ${pa.suboptimalDespiteNormalCount} 项偏离长寿最优区间。`
                 : `${pa.hospitalNormalCount} of ${pa.totalCoreEvaluated} core labs look "normal" on standard hospital printouts, yet ${pa.suboptimalDespiteNormalCount} sit outside peer-reviewed longevity optimal zones.`}
+            </div>
+          )}
+
+          {pa.isEstimated && (
+            <div
+              data-testid="estimated-warning"
+              className="flex items-start gap-2 rounded-2xl border border-amber-clin/40 bg-amber-clin/10 p-3 text-[12px] text-ink"
+            >
+              <Info className="h-4 w-4 text-amber-clin shrink-0 mt-0.5" />
+              <span>
+                <strong className="text-amber-clin">
+                  {isZh
+                    ? `估算模式（缺 ${pa.missingCoreKeys.length} 项核心指标）：`
+                    : `Estimated (${pa.missingCoreKeys.length} core marker${pa.missingCoreKeys.length > 1 ? 's' : ''} missing): `}
+                </strong>
+                {pa.missingCoreKeys.map((k) => (isZh ? BIOMARKER_MAP[k].nameZh : BIOMARKER_MAP[k].abbr)).join('、')}
+                {isZh
+                  ? '。暂以人群中位数代入，补全后结果更精准。'
+                  : '. Population medians are substituted until entered.'}
+              </span>
             </div>
           )}
 

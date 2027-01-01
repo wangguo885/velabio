@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowDown, ShieldCheck, Sparkles } from 'lucide-react';
 import { HeaderNav } from './HeaderNav';
+import { SiteFooter } from './SiteFooter';
 import { BioAgeHeroCard } from './BioAgeHeroCard';
 import { LabInputPanel } from './LabInputPanel';
 import { BiomarkerRangeList } from './BiomarkerRangeList';
@@ -11,31 +12,33 @@ import { ProtocolAndBrief } from './ProtocolAndBrief';
 import { LongitudinalChart } from './LongitudinalChart';
 import { ShareScorecardModal } from './ShareScorecardModal';
 import { ProAccessBanner } from './ProAccessBanner';
+import { useAppContext } from './LocaleProvider';
 import { buildClinicalReport, calculatePhenoAge } from '@/lib/clinical/engine';
 import { CLINICAL_PERSONAS } from '@/lib/clinical/presets';
-import type { BiomarkerKey, BiomarkerValuesSi, Locale, SavedLabEntry, Sex, UnitSystem } from '@/lib/clinical/types';
+import type { BiomarkerKey, BiomarkerValuesSi, SavedLabEntry, Sex } from '@/lib/clinical/types';
 
 const STORAGE_KEY = 'velabio.vault.v1';
 
 export function VelaBioWorkspace() {
+  const { locale, unitSystem, setLocale, setUnitSystem, license } = useAppContext();
   const initialPersona = CLINICAL_PERSONAS[0];
-  const [locale, setLocale] = useState<Locale>('zh');
-  const [unitSystem, setUnitSystem] = useState<UnitSystem>('SI');
   const [activePersonaId, setActivePersonaId] = useState<string>(initialPersona.id);
   const [age, setAge] = useState<number>(initialPersona.age);
   const [sex, setSex] = useState<Sex>(initialPersona.sex);
   const [valuesSi, setValuesSi] = useState<BiomarkerValuesSi>(initialPersona.valuesSi);
-  const [history, setHistory] = useState<SavedLabEntry[]>(initialPersona.sampleHistory);
+  // Strictly separate user's real saved vault from demo persona histories (prevents data loss!)
+  const [userHistory, setUserHistory] = useState<SavedLabEntry[]>([]);
+  const [previewSampleTrend, setPreviewSampleTrend] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [vaultNotice, setVaultNotice] = useState('');
 
-  // Hydrate persisted vault on client
   useEffect(() => {
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed.history) && parsed.history.length > 0) {
-          setHistory(parsed.history);
+        if (Array.isArray(parsed.history)) {
+          setUserHistory(parsed.history);
         }
       }
     } catch {
@@ -43,8 +46,8 @@ export function VelaBioWorkspace() {
     }
   }, []);
 
-  const persistHistory = (next: SavedLabEntry[]) => {
-    setHistory(next);
+  const persistUserHistory = (next: SavedLabEntry[]) => {
+    setUserHistory(next);
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ history: next }));
     } catch {
@@ -57,6 +60,9 @@ export function VelaBioWorkspace() {
     [age, sex, valuesSi]
   );
 
+  const isDemoPersona = activePersonaId !== 'custom';
+  const activePersona = CLINICAL_PERSONAS.find((x) => x.id === activePersonaId);
+
   const selectPersona = (id: string) => {
     const p = CLINICAL_PERSONAS.find((x) => x.id === id);
     if (!p) return;
@@ -64,13 +70,14 @@ export function VelaBioWorkspace() {
     setAge(p.age);
     setSex(p.sex);
     setValuesSi(p.valuesSi);
-    if (p.sampleHistory.length > 0) {
-      persistHistory(p.sampleHistory);
-    }
+    setPreviewSampleTrend(false);
+    setVaultNotice('');
+    // NEVER modify userHistory or localStorage here!
   };
 
   const handleValueChange = (key: BiomarkerKey, valueSi: number | undefined) => {
     setActivePersonaId('custom');
+    setPreviewSampleTrend(false);
     setValuesSi((prev) => {
       const next = { ...prev };
       if (valueSi === undefined) delete next[key];
@@ -81,10 +88,20 @@ export function VelaBioWorkspace() {
 
   const handleBulkApplySi = (patch: BiomarkerValuesSi) => {
     setActivePersonaId('custom');
+    setPreviewSampleTrend(false);
     setValuesSi((prev) => ({ ...prev, ...patch }));
   };
 
   const handleSaveSnapshot = (label: string, date: string) => {
+    // Free tier allows 1 personal saved record; Pro/Lifetime/Clinic unlocks unlimited vault
+    if (!license.active && userHistory.length >= 1) {
+      setVaultNotice(
+        locale === 'zh'
+          ? '免费版可保存 1 条个人记录。升级 Pro（¥128/年）解锁无限年度趋势档案。'
+          : 'Free tier includes 1 saved snapshot. Upgrade to Pro for unlimited multi-year tracking.'
+      );
+      return;
+    }
     const calc = calculatePhenoAge({ age, sex, valuesSi });
     const entry: SavedLabEntry = {
       id: `draw-${Date.now()}`,
@@ -96,8 +113,20 @@ export function VelaBioWorkspace() {
       phenoAge: Number(calc.phenoAge.toFixed(1)),
       accel: Number(calc.phenoAgeAccel.toFixed(1)),
     };
-    persistHistory([entry, ...history]);
+    setVaultNotice('');
+    persistUserHistory([entry, ...userHistory]);
   };
+
+  const chartHistory =
+    userHistory.length >= 2
+      ? userHistory
+      : isDemoPersona && activePersona && activePersona.sampleHistory.length >= 2
+      ? activePersona.sampleHistory
+      : previewSampleTrend
+      ? CLINICAL_PERSONAS[1].sampleHistory
+      : userHistory;
+
+  const showingDemoChart = userHistory.length < 2 && chartHistory.length >= 2;
 
   const isZh = locale === 'zh';
 
@@ -146,8 +175,8 @@ export function VelaBioWorkspace() {
 
           <p className="mt-4 text-[15px] sm:text-[17px] leading-relaxed text-ink-muted max-w-2xl mx-auto">
             {isZh
-              ? '粘贴三甲医院体检单或 Quest / LabCorp 报告，60 秒内完成双区间对比、9 大隐藏衰老指标推导与 90 天逆龄方案。全程不上传任何原始数据。'
-              : 'Paste any hospital blood test (Quest, LabCorp, MyChart, or SI/Chinese labs). Get your dual-zone longevity ranges, 9 derived clinical indices, and a 90-day protocol in 60 seconds.'}
+              ? '支持上传 PDF 或粘贴三甲医院体检单、Quest / LabCorp 报告，60 秒完成双区间对比、9 大隐藏指标推导与 90 天逆龄方案。全程不上传任何原始数据。'
+              : 'Drop a local PDF or paste any hospital blood test (Quest, LabCorp, MyChart, or SI/Chinese labs). Dual-zone ranges, 9 derived indices & 90-day protocol in 60 seconds.'}
           </p>
 
           <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
@@ -156,7 +185,7 @@ export function VelaBioWorkspace() {
               className="inline-flex items-center gap-2 rounded-full bg-ink px-6 py-3 text-[14px] font-medium text-alabaster hover:opacity-90 transition-opacity"
             >
               <Sparkles className="h-4 w-4 text-[#7BE2C1]" />
-              {isZh ? '输入或粘贴我的体检单' : 'Enter or Paste My Labs'}
+              {isZh ? '导入 PDF / 粘贴体检单' : 'Import PDF / Paste Labs'}
             </a>
             <a
               href="#bio-age-result"
@@ -206,16 +235,31 @@ export function VelaBioWorkspace() {
           />
         </div>
 
-        {/* Input / Smart Paste / Local Vault */}
+        {/* Input / Smart Paste / Local PDF / Personal Vault */}
+        {vaultNotice && (
+          <div className="no-print rounded-2xl border border-bronze/40 bg-bronze/10 px-4 py-3 text-[13px] text-ink flex flex-wrap items-center justify-between gap-2">
+            <span>{vaultNotice}</span>
+            <a href="/pricing" className="font-semibold text-ink underline underline-offset-4">
+              {isZh ? '立即升级 / 激活 Pro →' : 'Upgrade / Activate Pro →'}
+            </a>
+          </div>
+        )}
+
         <LabInputPanel
           locale={locale}
           unitSystem={unitSystem}
           age={age}
           sex={sex}
           valuesSi={valuesSi}
-          history={history}
-          onAgeChange={setAge}
-          onSexChange={setSex}
+          history={userHistory}
+          onAgeChange={(a) => {
+            setActivePersonaId('custom');
+            setAge(a);
+          }}
+          onSexChange={(s) => {
+            setActivePersonaId('custom');
+            setSex(s);
+          }}
           onValueChange={handleValueChange}
           onBulkApplySi={handleBulkApplySi}
           onSaveSnapshot={handleSaveSnapshot}
@@ -225,8 +269,8 @@ export function VelaBioWorkspace() {
             setSex(entry.sex);
             setValuesSi(entry.valuesSi);
           }}
-          onDeleteSnapshot={(id) => persistHistory(history.filter((e) => e.id !== id))}
-          onImportHistory={(entries) => persistHistory(entries)}
+          onDeleteSnapshot={(id) => persistUserHistory(userHistory.filter((e) => e.id !== id))}
+          onImportHistory={(entries) => persistUserHistory(entries)}
         />
 
         {/* What-If Simulator & Waterfall */}
@@ -239,38 +283,30 @@ export function VelaBioWorkspace() {
           unitSystem={unitSystem}
         />
 
-        {/* Derived Indices & Dual-Zone Bars */}
+        {/* Derived Indices & Sex-Specific Dual-Zone Bars */}
         <BiomarkerRangeList
           report={report}
           locale={locale}
           unitSystem={unitSystem}
+          sex={sex}
         />
 
-        {/* Longitudinal Trend */}
+        {/* Longitudinal Trend (Strictly separated from demo overwriting) */}
         <LongitudinalChart
-          history={history}
+          history={chartHistory}
           locale={locale}
-          onSeedDemoHistory={() => persistHistory(CLINICAL_PERSONAS[1].sampleHistory)}
+          isDemo={showingDemoChart}
+          onSeedDemoHistory={() => setPreviewSampleTrend(true)}
         />
 
         {/* Evidence Protocol & Clinician Brief */}
-        <ProtocolAndBrief report={report} locale={locale} />
+        <ProtocolAndBrief report={report} locale={locale} isDemoPersona={isDemoPersona} />
 
         {/* Monetization Conversion Banner */}
         <ProAccessBanner locale={locale} />
       </main>
 
-      <footer className="no-print border-t border-line bg-surface/60 py-8 px-4 sm:px-6 text-[12px] text-ink-muted">
-        <div className="mx-auto max-w-7xl flex flex-wrap items-center justify-between gap-4">
-          <p>
-            © {new Date().getFullYear()} 岁衡 · VelaBio.{' '}
-            {isZh ? '仅用于循证健康科普与趋势跟踪，不构成医疗诊断。' : 'Educational longevity analytics. Not a medical diagnosis.'}
-          </p>
-          <p className="font-mono text-[11px]">
-            Levine (Aging 2018) · Inker (NEJM 2021) · Simental-Mendía (2008) · Sniderman (JAMA Cardiol 2019) · Sterling (Hepatology 2006)
-          </p>
-        </div>
-      </footer>
+      <SiteFooter locale={locale} />
 
       <ShareScorecardModal
         open={shareOpen}

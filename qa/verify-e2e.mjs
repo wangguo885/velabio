@@ -61,7 +61,9 @@ class CdpClient {
       } else if (msg.method === 'Network.responseReceived') {
         const status = msg.params.response.status;
         const url = msg.params.response.url;
-        if (status >= 400 && !url.includes('favicon.ico')) {
+        const isLocalVercelAnalytics =
+          BASE.includes('127.0.0.1') && url.includes('/_vercel/insights/script.js');
+        if (status >= 400 && !url.includes('favicon.ico') && !isLocalVercelAnalytics) {
           this.failedRequests.push(`${status} ${url}`);
         }
       }
@@ -207,23 +209,43 @@ async function run() {
     await client.screenshot(path.join(SHOTS_DIR, 'share-modal.png'));
     console.log(`[e2e] Share canvas PNG rendered (${canvasDataLen} chars)`);
 
-    // Check secondary routes
-    for (const route of ['/biomarkers', '/biomarkers/phenoage', '/pricing', '/share?age=34&bio=28.4&m=89&i=92&c=85&h=90&r=91']) {
+    // Verify persona switch does NOT overwrite user's personal saved localStorage vault
+    await client.eval(`localStorage.setItem('velabio.vault.v1', JSON.stringify({ history: [{ id: 'my-real-lab', date: '2026-12-01', label: 'My Real Checkup', age: 30, sex: 'male', valuesSi: { glucose: 4.8 } }] }))`);
+    await client.eval(`document.querySelector('[data-testid="persona-longevity-athlete"]')?.click()`);
+    await sleep(350);
+    const preservedId = await client.eval(`JSON.parse(localStorage.getItem('velabio.vault.v1') || '{}')?.history?.[0]?.id`);
+    assert.equal(preservedId, 'my-real-lab', `Demo persona click overwrote personal vault! Got: ${preservedId}`);
+    console.log('[e2e] Personal localStorage vault preserved across persona switches');
+
+    // Check secondary routes + legal pages + ?lang=en auto-locale override
+    for (const route of ['/biomarkers?lang=en', '/biomarkers/phenoage', '/pricing', '/legal/privacy', '/legal/terms', '/legal/refund', '/share?age=34&bio=28.4&m=89&i=92&c=85&h=90&r=91']) {
       await client.send('Page.navigate', { url: `${BASE}${route}` });
       await sleep(700);
       const len = await client.eval(`document.body.innerText.length`);
-      assert.ok(len > 200, `Route ${route} rendered too little content (${len})`);
+      assert.ok(len > 180, `Route ${route} rendered too little content (${len})`);
     }
     await client.screenshot(path.join(SHOTS_DIR, 'share-page.png'));
 
-    // Mobile viewport 390x844
+    // Check pricing page visual snapshot
+    await client.send('Page.navigate', { url: `${BASE}/pricing?lang=zh` });
+    await sleep(700);
+    await client.screenshot(path.join(SHOTS_DIR, 'pricing-zh.png'));
+
+    // Check ?lang=en actually switches /biomarkers headline to English
+    await client.send('Page.navigate', { url: `${BASE}/biomarkers?lang=en` });
+    await sleep(700);
+    const bioH1 = await client.eval(`document.querySelector('h1')?.textContent`);
+    assert.ok(bioH1 && bioH1.includes('Longevity'), `Expected EN /biomarkers h1, got: ${bioH1}`);
+    console.log('[e2e] ?lang=en auto-locale verified on /biomarkers');
+
+    // Mobile viewport 390x844 (reset back to ZH)
     await client.send('Emulation.setDeviceMetricsOverride', {
       width: 390,
       height: 844,
       deviceScaleFactor: 2,
       mobile: true,
     });
-    await client.send('Page.navigate', { url: BASE });
+    await client.send('Page.navigate', { url: `${BASE}/?lang=zh` });
     await sleep(1000);
     const mobileOverflow = await client.eval(
       'document.documentElement.scrollWidth > window.innerWidth + 2'

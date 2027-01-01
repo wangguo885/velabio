@@ -56,6 +56,8 @@ export interface BiomarkerDefinition {
   /** Stored internally in SI units */
   hospitalRangeSi: RangePair;
   optimalRangeSi: RangePair;
+  femaleHospitalRangeSi?: RangePair;
+  femaleOptimalRangeSi?: RangePair;
   /** Slider & validation bounds in SI units */
   sliderMinSi: number;
   sliderMaxSi: number;
@@ -136,6 +138,8 @@ export interface PhenoAgeResult {
   tier: LongevityTier;
   outOfRangeWarning: boolean;
   clampedDisplay: boolean;
+  missingCoreKeys: BiomarkerKey[];
+  isEstimated: boolean;
   hospitalNormalCount: number;
   totalCoreEvaluated: number;
   suboptimalDespiteNormalCount: number;
@@ -213,6 +217,7 @@ export interface ParsedLabField {
   confidence: 'high' | 'medium';
   sourceLine: string;
   autoUnitNote?: string;
+  belowLimit?: boolean;
 }
 
 export interface ParseLabResult {

@@ -26,7 +26,16 @@ async function run() {
     assert.ok(smXml.includes(`/biomarkers/${slug}`), `sitemap missing /biomarkers/${slug}`);
   }
   const locCount = (smXml.match(/<loc>/g) || []).length;
-  assert.ok(locCount >= 13, `Expected >= 13 sitemap URLs, found ${locCount}`);
+  assert.ok(locCount >= 16, `Expected >= 16 sitemap URLs (incl. legal pages), found ${locCount}`);
+  for (const legal of ['/legal/privacy', '/legal/terms', '/legal/refund']) {
+    assert.ok(smXml.includes(legal), `sitemap missing ${legal}`);
+    const lr = await fetch(`${BASE}${legal}`);
+    assert.equal(lr.status, 200, `${legal} must return 200`);
+  }
+
+  // Local PDF worker served from own domain (no external CDN needed in China)
+  const pdfWorker = await fetch(`${BASE}/pdf.worker.min.mjs`);
+  assert.equal(pdfWorker.status, 200, '/pdf.worker.min.mjs must return 200');
 
   // 2. Robots
   const rbRes = await fetch(`${BASE}/robots.txt`);
@@ -70,7 +79,7 @@ async function run() {
   assert.ok(shHtml.includes('28.4'), '/share page missing rendered PhenoAge');
   assert.ok(shHtml.includes('og:image'), '/share page missing og:image');
 
-  console.log(`[verify-seo] PASS — ${locCount} sitemap URLs, 10 SSG guides, OG PNG ${ogBuf.length} bytes, manifest OK.`);
+  console.log(`[verify-seo] PASS — ${locCount} sitemap URLs, 10 SSG guides, 3 legal pages, local PDF worker, OG PNG ${ogBuf.length} bytes, manifest OK.`);
 }
 
 run().catch((err) => {

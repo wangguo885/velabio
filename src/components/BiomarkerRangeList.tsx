@@ -2,14 +2,15 @@
 
 import { AlertCircle, BookOpen, CheckCircle2, Info } from 'lucide-react';
 import Link from 'next/link';
-import { BIOMARKER_MAP } from '@/lib/clinical/biomarkers';
-import type { BiomarkerEvaluation, BiomarkerStatus, ClinicalReport, Locale, UnitSystem } from '@/lib/clinical/types';
+import { BIOMARKER_MAP, getBiomarkerRanges } from '@/lib/clinical/biomarkers';
+import type { BiomarkerEvaluation, BiomarkerStatus, ClinicalReport, Locale, Sex, UnitSystem } from '@/lib/clinical/types';
 import { convertForDisplay, formatNumber } from '@/lib/clinical/units';
 
 interface BiomarkerRangeListProps {
   report: ClinicalReport;
   locale: Locale;
   unitSystem: UnitSystem;
+  sex: Sex;
 }
 
 const GUIDE_SLUGS: Record<string, string> = {
@@ -50,16 +51,17 @@ function statusBadge(status: BiomarkerStatus, isZh: boolean) {
   );
 }
 
-function DualZoneBar({ ev, unitSystem }: { ev: BiomarkerEvaluation; unitSystem: UnitSystem }) {
+function DualZoneBar({ ev, unitSystem, sex }: { ev: BiomarkerEvaluation; unitSystem: UnitSystem; sex: Sex }) {
   const def = BIOMARKER_MAP[ev.key];
+  const { hospitalRangeSi, optimalRangeSi } = getBiomarkerRanges(ev.key, sex);
   const span = Math.max(def.sliderMaxSi - def.sliderMinSi, 1e-6);
   const pct = (v: number) => Math.min(100, Math.max(0, ((v - def.sliderMinSi) / span) * 100));
 
-  const hospLeft = pct(def.hospitalRangeSi.min);
-  const hospWidth = Math.max(4, pct(def.hospitalRangeSi.max) - hospLeft);
+  const hospLeft = pct(hospitalRangeSi.min);
+  const hospWidth = Math.max(4, pct(hospitalRangeSi.max) - hospLeft);
 
-  const optLeft = pct(def.optimalRangeSi.min);
-  const optWidth = Math.max(4, pct(def.optimalRangeSi.max) - optLeft);
+  const optLeft = pct(optimalRangeSi.min);
+  const optWidth = Math.max(4, pct(optimalRangeSi.max) - optLeft);
 
   const dotColor =
     ev.status === 'optimal'
@@ -70,10 +72,10 @@ function DualZoneBar({ ev, unitSystem }: { ev: BiomarkerEvaluation; unitSystem: 
 
   const unit = unitSystem === 'SI' ? def.siUnit : def.usUnit;
   const decimals = unitSystem === 'SI' ? def.decimalsSi : def.decimalsUs;
-  const dispOptMin = formatNumber(convertForDisplay(ev.key, def.optimalRangeSi.min, unitSystem), decimals);
-  const dispOptMax = formatNumber(convertForDisplay(ev.key, def.optimalRangeSi.max, unitSystem), decimals);
-  const dispHospMin = formatNumber(convertForDisplay(ev.key, def.hospitalRangeSi.min, unitSystem), decimals);
-  const dispHospMax = formatNumber(convertForDisplay(ev.key, def.hospitalRangeSi.max, unitSystem), decimals);
+  const dispOptMin = formatNumber(convertForDisplay(ev.key, optimalRangeSi.min, unitSystem), decimals);
+  const dispOptMax = formatNumber(convertForDisplay(ev.key, optimalRangeSi.max, unitSystem), decimals);
+  const dispHospMin = formatNumber(convertForDisplay(ev.key, hospitalRangeSi.min, unitSystem), decimals);
+  const dispHospMax = formatNumber(convertForDisplay(ev.key, hospitalRangeSi.max, unitSystem), decimals);
 
   return (
     <div className="mt-2.5">
@@ -108,7 +110,7 @@ function DualZoneBar({ ev, unitSystem }: { ev: BiomarkerEvaluation; unitSystem: 
   );
 }
 
-export function BiomarkerRangeList({ report, locale, unitSystem }: BiomarkerRangeListProps) {
+export function BiomarkerRangeList({ report, locale, unitSystem, sex }: BiomarkerRangeListProps) {
   const isZh = locale === 'zh';
   const contribMap = new Map(report.phenoAge.contributions.map((c) => [c.key, c.yearsImpact]));
   const coreEvals = report.evaluations.filter((e) => BIOMARKER_MAP[e.key].core);
@@ -253,7 +255,7 @@ export function BiomarkerRangeList({ report, locale, unitSystem }: BiomarkerRang
                   </div>
                 </div>
 
-                <DualZoneBar ev={ev} unitSystem={unitSystem} />
+                <DualZoneBar ev={ev} unitSystem={unitSystem} sex={sex} />
 
                 <div className="mt-2.5 flex items-center justify-between text-[11px]">
                   <span
@@ -297,7 +299,7 @@ export function BiomarkerRangeList({ report, locale, unitSystem }: BiomarkerRang
                         {valDisp} <span className="text-[10.5px] font-normal text-ink-muted">{unit}</span>
                       </span>
                     </div>
-                    <DualZoneBar ev={ev} unitSystem={unitSystem} />
+                    <DualZoneBar ev={ev} unitSystem={unitSystem} sex={sex} />
                   </div>
                 );
               })}

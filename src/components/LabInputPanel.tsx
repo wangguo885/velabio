@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { BIOMARKER_MAP, CORE_KEYS, EXTENDED_KEYS } from '@/lib/clinical/biomarkers';
 import { parseLabReportText, SAMPLE_CN_REPORT, SAMPLE_US_REPORT } from '@/lib/clinical/parser';
+import { extractTextFromPdfLocal } from '@/lib/clinical/pdfExtract';
 import type {
   BiomarkerKey,
   BiomarkerValuesSi,
@@ -69,6 +70,42 @@ export function LabInputPanel({
   const [snapshotLabel, setSnapshotLabel] = useState('');
   const [snapshotDate, setSnapshotDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [vaultMessage, setVaultMessage] = useState('');
+  const [pdfStatus, setPdfStatus] = useState('');
+  const [pdfLoading, setPdfLoading] = useState(false);
+
+  const handlePdfUpload = async (file: File | undefined) => {
+    if (!file) return;
+    setPdfLoading(true);
+    setPdfStatus(isZh ? '正在浏览器本地读取 PDF（绝不上传）…' : 'Reading PDF locally in browser (never uploaded)…');
+    try {
+      const { text, pages } = await extractTextFromPdfLocal(file);
+      if (text.trim().length < 20) {
+        setPdfStatus(
+          isZh
+            ? '检测到该 PDF 可能是纯图片扫描件（不含可选文字）。建议用微信/苹果手机「实况文本」提取文字后粘贴到下方文本框。'
+            : 'This PDF appears to be a scanned image with no embedded text. Copy text via iOS Live Text / OCR and paste below.'
+        );
+        return;
+      }
+      setRawText(text);
+      const result = parseLabReportText(text, unitSystem);
+      setParsedPreview(result.fields);
+      setUnmatchedCount(result.unmatchedCount);
+      setPdfStatus(
+        isZh
+          ? `已在本地读取 ${pages} 页 PDF，识别出 ${result.fields.length} 项指标，请核对后点击应用。`
+          : `Read ${pages} PDF page(s) locally and detected ${result.fields.length} markers.`
+      );
+    } catch {
+      setPdfStatus(
+        isZh
+          ? 'PDF 读取失败，请确认文件未加密，或直接复制文字粘贴。'
+          : 'Failed to read PDF (ensure it is unencrypted), or paste report text below.'
+      );
+    } finally {
+      setPdfLoading(false);
+    }
+  };
 
   const handleParse = (overrideText?: string) => {
     const text = overrideText ?? rawText;
@@ -286,6 +323,21 @@ export function LabInputPanel({
                 : 'Paste raw text from Quest, LabCorp, MyChart, or Chinese hospital reports. Auto-detects EN/ZH aliases & units on-device.'}
             </p>
             <div className="flex flex-wrap gap-2">
+              <label className="rounded-full border border-emerald-clin/40 bg-emerald-clin/10 px-3 py-1 text-[12px] font-semibold text-emerald-clin hover:bg-emerald-clin/15 cursor-pointer inline-flex items-center gap-1.5">
+                <Upload className="h-3.5 w-3.5" />
+                {pdfLoading ? (isZh ? '本地解析中…' : 'Reading…') : (isZh ? '本地导入 PDF 体检单' : 'Import Local PDF')}
+                <input
+                  type="file"
+                  accept="application/pdf,.pdf"
+                  data-testid="pdf-upload-input"
+                  className="sr-only"
+                  disabled={pdfLoading}
+                  onChange={(e) => {
+                    void handlePdfUpload(e.target.files?.[0]);
+                    e.target.value = '';
+                  }}
+                />
+              </label>
               <button
                 type="button"
                 data-testid="load-sample-cn"
@@ -304,6 +356,12 @@ export function LabInputPanel({
               </button>
             </div>
           </div>
+
+          {pdfStatus && (
+            <p className="rounded-xl border border-emerald-clin/25 bg-emerald-clin/8 px-3.5 py-2 text-[12px] text-ink">
+              {pdfStatus}
+            </p>
+          )}
 
           <textarea
             data-testid="paste-textarea"
