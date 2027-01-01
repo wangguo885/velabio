@@ -5,6 +5,9 @@ out
 .env
 .env*.local
 public/pdf.worker.min.mjs
+public/pay/
+public/wechat.png
+public/alipay.jpg
 qa/screenshots
 launch/media/*.mp4
 *.log

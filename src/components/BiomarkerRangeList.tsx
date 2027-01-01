@@ -1,9 +1,10 @@
 'use client';
 
+import { useState } from 'react';
 import { AlertCircle, BookOpen, CheckCircle2, Info } from 'lucide-react';
 import Link from 'next/link';
 import { BIOMARKER_MAP, getBiomarkerRanges } from '@/lib/clinical/biomarkers';
-import type { BiomarkerEvaluation, BiomarkerStatus, ClinicalReport, Locale, Sex, UnitSystem } from '@/lib/clinical/types';
+import type { BiomarkerEvaluation, BiomarkerStatus, BiomarkerSystem, ClinicalReport, Locale, Sex, UnitSystem } from '@/lib/clinical/types';
 import { convertForDisplay, formatNumber } from '@/lib/clinical/units';
 
 interface BiomarkerRangeListProps {
@@ -112,9 +113,28 @@ function DualZoneBar({ ev, unitSystem, sex }: { ev: BiomarkerEvaluation; unitSys
 
 export function BiomarkerRangeList({ report, locale, unitSystem, sex }: BiomarkerRangeListProps) {
   const isZh = locale === 'zh';
+  const [filter, setFilter] = useState<'all' | 'attention' | BiomarkerSystem>('all');
   const contribMap = new Map(report.phenoAge.contributions.map((c) => [c.key, c.yearsImpact]));
-  const coreEvals = report.evaluations.filter((e) => BIOMARKER_MAP[e.key].core);
-  const extEvals = report.evaluations.filter((e) => !BIOMARKER_MAP[e.key].core);
+  const attentionCount = report.evaluations.filter((e) => e.status !== 'optimal').length;
+
+  const matchesFilter = (ev: BiomarkerEvaluation) => {
+    if (filter === 'all') return true;
+    if (filter === 'attention') return ev.status !== 'optimal';
+    return BIOMARKER_MAP[ev.key].system === filter;
+  };
+
+  const coreEvals = report.evaluations.filter((e) => BIOMARKER_MAP[e.key].core && matchesFilter(e));
+  const extEvals = report.evaluations.filter((e) => !BIOMARKER_MAP[e.key].core && matchesFilter(e));
+
+  const filterChips: Array<{ id: typeof filter; zh: string; en: string }> = [
+    { id: 'all', zh: '全部指标', en: 'All' },
+    { id: 'attention', zh: `需优先关注 (${attentionCount})`, en: `Needs Focus (${attentionCount})` },
+    { id: 'metabolic', zh: '代谢', en: 'Metabolic' },
+    { id: 'inflammatory', zh: '炎症', en: 'Inflam' },
+    { id: 'cardiovascular', zh: '心血管', en: 'Cardio' },
+    { id: 'hematologic', zh: '血液', en: 'Blood' },
+    { id: 'hepatorenal', zh: '肝肾', en: 'Organs' },
+  ];
 
   return (
     <div className="space-y-6">
@@ -200,7 +220,7 @@ export function BiomarkerRangeList({ report, locale, unitSystem, sex }: Biomarke
 
       {/* Dual-Zone Biomarker Comparison */}
       <section className="rounded-3xl border border-line bg-surface p-5 sm:p-7 print-card">
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div>
             <p className="text-[11px] font-mono uppercase tracking-[0.16em] text-bronze">
               {isZh ? '双区间对比' : 'Dual-Zone Comparison'}
@@ -219,6 +239,27 @@ export function BiomarkerRangeList({ report, locale, unitSystem, sex }: Biomarke
               {isZh ? '长寿最优' : 'Optimal'}
             </span>
           </div>
+        </div>
+
+        {/* Filter Chips */}
+        <div className="no-print flex flex-wrap gap-2 mb-5">
+          {filterChips.map((chip) => {
+            const active = filter === chip.id;
+            return (
+              <button
+                key={chip.id}
+                type="button"
+                onClick={() => setFilter(chip.id)}
+                className={`rounded-full border px-3 py-1 text-[12px] font-medium transition-colors cursor-pointer ${
+                  active
+                    ? 'border-ink bg-ink text-alabaster'
+                    : 'border-line bg-alabaster text-ink-muted hover:text-ink'
+                }`}
+              >
+                {isZh ? chip.zh : chip.en}
+              </button>
+            );
+          })}
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

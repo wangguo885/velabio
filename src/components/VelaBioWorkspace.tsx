@@ -1,10 +1,11 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowDown, ShieldCheck, Sparkles } from 'lucide-react';
 import { HeaderNav } from './HeaderNav';
 import { SiteFooter } from './SiteFooter';
-import { BioAgeHeroCard } from './BioAgeHeroCard';
+import { HeroStage } from './HeroStage';
+import { AgingCulpritsCard } from './AgingCulpritsCard';
+import { QuickHabitScreener } from './QuickHabitScreener';
 import { LabInputPanel } from './LabInputPanel';
 import { BiomarkerRangeList } from './BiomarkerRangeList';
 import { WhatIfSimulator } from './WhatIfSimulator';
@@ -26,11 +27,11 @@ export function VelaBioWorkspace() {
   const [age, setAge] = useState<number>(initialPersona.age);
   const [sex, setSex] = useState<Sex>(initialPersona.sex);
   const [valuesSi, setValuesSi] = useState<BiomarkerValuesSi>(initialPersona.valuesSi);
-  // Strictly separate user's real saved vault from demo persona histories (prevents data loss!)
   const [userHistory, setUserHistory] = useState<SavedLabEntry[]>([]);
   const [previewSampleTrend, setPreviewSampleTrend] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [vaultNotice, setVaultNotice] = useState('');
+  const [requestedTab, setRequestedTab] = useState<{ tab: 'guided' | 'paste' | 'vault'; nonce: number } | null>(null);
 
   useEffect(() => {
     try {
@@ -42,7 +43,7 @@ export function VelaBioWorkspace() {
         }
       }
     } catch {
-      // Safe local storage fallback
+      // Safe fallback
     }
   }, []);
 
@@ -72,7 +73,11 @@ export function VelaBioWorkspace() {
     setValuesSi(p.valuesSi);
     setPreviewSampleTrend(false);
     setVaultNotice('');
-    // NEVER modify userHistory or localStorage here!
+  };
+
+  const jumpToInputTab = (tab: 'guided' | 'paste' | 'vault') => {
+    setRequestedTab({ tab, nonce: Date.now() });
+    document.getElementById('lab-input')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   const handleValueChange = (key: BiomarkerKey, valueSi: number | undefined) => {
@@ -93,7 +98,6 @@ export function VelaBioWorkspace() {
   };
 
   const handleSaveSnapshot = (label: string, date: string) => {
-    // Free tier allows 1 personal saved record; Pro/Lifetime/Clinic unlocks unlimited vault
     if (!license.active && userHistory.length >= 1) {
       setVaultNotice(
         locale === 'zh'
@@ -127,8 +131,16 @@ export function VelaBioWorkspace() {
       : userHistory;
 
   const showingDemoChart = userHistory.length < 2 && chartHistory.length >= 2;
-
   const isZh = locale === 'zh';
+
+  const quickNav = [
+    { href: '#culprits', zh: '① 元凶拆解', en: '① Top Drivers' },
+    { href: '#quick-screener', zh: '② 30秒初测', en: '② 30s Screener' },
+    { href: '#lab-input', zh: '③ 导入体检单', en: '③ Import Labs' },
+    { href: '#simulator', zh: '④ 逆龄时光机', en: '④ Time Machine' },
+    { href: '#biomarkers-detail', zh: '⑤ 全部指标', en: '⑤ All Markers' },
+    { href: '#protocol', zh: '⑥ 行动方案', en: '⑥ 90d Protocol' },
+  ];
 
   return (
     <div className="min-h-screen bg-alabaster text-ink">
@@ -145,97 +157,52 @@ export function VelaBioWorkspace() {
         activePath="/"
       />
 
-      <main className="mx-auto max-w-7xl px-4 sm:px-6 pt-7 pb-20 space-y-6 sm:space-y-8">
-        {/* Editorial Hero */}
-        <section className="no-print text-center max-w-4xl mx-auto pt-2 pb-2">
-          <div className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3.5 py-1 text-[11.5px] font-medium text-ink-muted mb-4">
-            <ShieldCheck className="h-3.5 w-3.5 text-emerald-clin" />
-            <span>
-              {isZh
-                ? 'Levine PhenoAge 2018 · CKD-EPI 2021 · TyG · ApoB · 100% 本地计算'
-                : 'Levine PhenoAge 2018 · CKD-EPI 2021 · TyG · ApoB · Zero-Upload Privacy'}
-            </span>
-          </div>
+      <main className="mx-auto max-w-7xl px-4 sm:px-6 pt-5 sm:pt-7 pb-20 space-y-6 sm:space-y-8">
+        {/* Dramatic Dark Obsidian Above-the-Fold Reveal Stage */}
+        <HeroStage
+          report={report}
+          locale={locale}
+          activePersonaId={activePersonaId}
+          onSelectPersona={selectPersona}
+          onOpenPaste={() => jumpToInputTab('paste')}
+          onOpenGuided={() => jumpToInputTab('guided')}
+          onOpenScreener={() =>
+            document.getElementById('quick-screener')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+          }
+          onOpenShare={() => setShareOpen(true)}
+          onJumpSimulator={() =>
+            document.getElementById('simulator')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+          }
+        />
 
-          <h1 className="font-serif text-[34px] sm:text-[52px] leading-[1.08] font-medium tracking-[-0.025em] text-ink">
-            {isZh ? (
-              <>
-                体检报告显示「全部正常」？
-                <br className="hidden sm:inline" />
-                算一算你的真实生物年龄。
-              </>
-            ) : (
-              <>
-                Your hospital labs said “Normal”.
-                <br className="hidden sm:inline" />
-                Peer-reviewed science tells the real age.
-              </>
-            )}
-          </h1>
-
-          <p className="mt-4 text-[15px] sm:text-[17px] leading-relaxed text-ink-muted max-w-2xl mx-auto">
-            {isZh
-              ? '支持上传 PDF 或粘贴三甲医院体检单、Quest / LabCorp 报告，60 秒完成双区间对比、9 大隐藏指标推导与 90 天逆龄方案。全程不上传任何原始数据。'
-              : 'Drop a local PDF or paste any hospital blood test (Quest, LabCorp, MyChart, or SI/Chinese labs). Dual-zone ranges, 9 derived indices & 90-day protocol in 60 seconds.'}
-          </p>
-
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+        {/* Effortless Quick-Jump Journey Strip */}
+        <nav
+          aria-label="Quick navigation"
+          className="no-print flex items-center gap-2 overflow-x-auto pb-1 -mx-1 px-1"
+        >
+          {quickNav.map((item) => (
             <a
-              href="#lab-input"
-              className="inline-flex items-center gap-2 rounded-full bg-ink px-6 py-3 text-[14px] font-medium text-alabaster hover:opacity-90 transition-opacity"
+              key={item.href}
+              href={item.href}
+              className="shrink-0 rounded-full border border-line bg-surface hover:border-ink/40 px-3.5 py-1.5 text-[12px] font-medium text-ink transition-colors"
             >
-              <Sparkles className="h-4 w-4 text-[#7BE2C1]" />
-              {isZh ? '导入 PDF / 粘贴体检单' : 'Import PDF / Paste Labs'}
+              {isZh ? item.zh : item.en}
             </a>
-            <a
-              href="#bio-age-result"
-              className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-5 py-3 text-[14px] font-medium text-ink hover:border-ink/40 transition-colors"
-            >
-              {isZh ? '先看样本剖析' : 'Inspect Sample Analysis'}
-              <ArrowDown className="h-4 w-4" />
-            </a>
-          </div>
+          ))}
+        </nav>
 
-          {/* 1-Click Persona Switcher */}
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
-            {CLINICAL_PERSONAS.map((p) => {
-              const active = activePersonaId === p.id;
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  data-testid={`persona-${p.id}`}
-                  onClick={() => selectPersona(p.id)}
-                  className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-[12px] font-medium transition-all cursor-pointer ${
-                    active
-                      ? 'border-ink bg-ink text-alabaster shadow-sm'
-                      : 'border-line bg-surface text-ink hover:border-ink/40'
-                  }`}
-                >
-                  <span>{isZh ? p.titleZh : p.titleEn}</span>
-                  <span
-                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-mono ${
-                      active ? 'bg-alabaster/20 text-alabaster' : 'bg-surface-muted text-ink-muted'
-                    }`}
-                  >
-                    {isZh ? p.badgeZh : p.badgeEn}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </section>
+        {/* Plain-Language Top 3 Culprits + 5-System Radar */}
+        <AgingCulpritsCard report={report} locale={locale} unitSystem={unitSystem} />
 
-        {/* Primary Result Hero Card */}
-        <div id="bio-age-result" className="scroll-mt-20">
-          <BioAgeHeroCard
-            report={report}
-            locale={locale}
-            onOpenShare={() => setShareOpen(true)}
-          />
-        </div>
+        {/* 30-Second No-Lab Habit Screener */}
+        <QuickHabitScreener
+          locale={locale}
+          initialAge={age}
+          initialSex={sex}
+          onGoToLabImport={() => jumpToInputTab('paste')}
+        />
 
-        {/* Input / Smart Paste / Local PDF / Personal Vault */}
+        {/* Input / Smart Paste / Drag-and-Drop PDF / Vault */}
         {vaultNotice && (
           <div className="no-print rounded-2xl border border-bronze/40 bg-bronze/10 px-4 py-3 text-[13px] text-ink flex flex-wrap items-center justify-between gap-2">
             <span>{vaultNotice}</span>
@@ -245,35 +212,38 @@ export function VelaBioWorkspace() {
           </div>
         )}
 
-        <LabInputPanel
-          locale={locale}
-          unitSystem={unitSystem}
-          age={age}
-          sex={sex}
-          valuesSi={valuesSi}
-          history={userHistory}
-          onAgeChange={(a) => {
-            setActivePersonaId('custom');
-            setAge(a);
-          }}
-          onSexChange={(s) => {
-            setActivePersonaId('custom');
-            setSex(s);
-          }}
-          onValueChange={handleValueChange}
-          onBulkApplySi={handleBulkApplySi}
-          onSaveSnapshot={handleSaveSnapshot}
-          onLoadSnapshot={(entry) => {
-            setActivePersonaId('custom');
-            setAge(entry.age);
-            setSex(entry.sex);
-            setValuesSi(entry.valuesSi);
-          }}
-          onDeleteSnapshot={(id) => persistUserHistory(userHistory.filter((e) => e.id !== id))}
-          onImportHistory={(entries) => persistUserHistory(entries)}
-        />
+        <div className="scroll-mt-24">
+          <LabInputPanel
+            locale={locale}
+            unitSystem={unitSystem}
+            age={age}
+            sex={sex}
+            valuesSi={valuesSi}
+            history={userHistory}
+            requestedTab={requestedTab}
+            onAgeChange={(a) => {
+              setActivePersonaId('custom');
+              setAge(a);
+            }}
+            onSexChange={(s) => {
+              setActivePersonaId('custom');
+              setSex(s);
+            }}
+            onValueChange={handleValueChange}
+            onBulkApplySi={handleBulkApplySi}
+            onSaveSnapshot={handleSaveSnapshot}
+            onLoadSnapshot={(entry) => {
+              setActivePersonaId('custom');
+              setAge(entry.age);
+              setSex(entry.sex);
+              setValuesSi(entry.valuesSi);
+            }}
+            onDeleteSnapshot={(id) => persistUserHistory(userHistory.filter((e) => e.id !== id))}
+            onImportHistory={(entries) => persistUserHistory(entries)}
+          />
+        </div>
 
-        {/* What-If Simulator & Waterfall */}
+        {/* 90-Day Interactive Time Machine */}
         <WhatIfSimulator
           age={age}
           sex={sex}
@@ -283,15 +253,17 @@ export function VelaBioWorkspace() {
           unitSystem={unitSystem}
         />
 
-        {/* Derived Indices & Sex-Specific Dual-Zone Bars */}
-        <BiomarkerRangeList
-          report={report}
-          locale={locale}
-          unitSystem={unitSystem}
-          sex={sex}
-        />
+        {/* Filterable Derived Indices & Sex-Specific Dual-Zone Bars */}
+        <div id="biomarkers-detail" className="scroll-mt-24">
+          <BiomarkerRangeList
+            report={report}
+            locale={locale}
+            unitSystem={unitSystem}
+            sex={sex}
+          />
+        </div>
 
-        {/* Longitudinal Trend (Strictly separated from demo overwriting) */}
+        {/* Longitudinal Trend */}
         <LongitudinalChart
           history={chartHistory}
           locale={locale}
@@ -300,7 +272,9 @@ export function VelaBioWorkspace() {
         />
 
         {/* Evidence Protocol & Clinician Brief */}
-        <ProtocolAndBrief report={report} locale={locale} isDemoPersona={isDemoPersona} />
+        <div id="protocol" className="scroll-mt-24">
+          <ProtocolAndBrief report={report} locale={locale} isDemoPersona={isDemoPersona} />
+        </div>
 
         {/* Monetization Conversion Banner */}
         <ProAccessBanner locale={locale} />

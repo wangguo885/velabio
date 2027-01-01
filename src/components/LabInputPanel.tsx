@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ChevronDown,
   ChevronUp,
@@ -13,8 +13,10 @@ import {
   Upload,
 } from 'lucide-react';
 import { BIOMARKER_MAP, CORE_KEYS, EXTENDED_KEYS } from '@/lib/clinical/biomarkers';
+import { evaluateBiomarker } from '@/lib/clinical/engine';
 import { parseLabReportText, SAMPLE_CN_REPORT, SAMPLE_US_REPORT } from '@/lib/clinical/parser';
 import { extractTextFromPdfLocal } from '@/lib/clinical/pdfExtract';
+import { BIOMARKER_SHEET_HINTS } from '@/lib/clinical/screener';
 import type {
   BiomarkerKey,
   BiomarkerValuesSi,
@@ -41,6 +43,7 @@ interface LabInputPanelProps {
   onLoadSnapshot: (entry: SavedLabEntry) => void;
   onDeleteSnapshot: (id: string) => void;
   onImportHistory: (entries: SavedLabEntry[]) => void;
+  requestedTab?: { tab: 'guided' | 'paste' | 'vault'; nonce: number } | null;
 }
 
 type InputTab = 'guided' | 'paste' | 'vault';
@@ -60,9 +63,17 @@ export function LabInputPanel({
   onLoadSnapshot,
   onDeleteSnapshot,
   onImportHistory,
+  requestedTab,
 }: LabInputPanelProps) {
   const isZh = locale === 'zh';
   const [tab, setTab] = useState<InputTab>('guided');
+  const [isDraggingPdf, setIsDraggingPdf] = useState(false);
+
+  useEffect(() => {
+    if (requestedTab) {
+      setTab(requestedTab.tab);
+    }
+  }, [requestedTab]);
   const [showExtended, setShowExtended] = useState(false);
   const [rawText, setRawText] = useState('');
   const [parsedPreview, setParsedPreview] = useState<ParsedLabField[] | null>(null);
@@ -156,6 +167,7 @@ export function LabInputPanel({
 
   const renderField = (key: BiomarkerKey) => {
     const def = BIOMARKER_MAP[key];
+    const hint = BIOMARKER_SHEET_HINTS[key];
     const currentSi = valuesSi[key];
     const unit = unitSystem === 'SI' ? def.siUnit : def.usUnit;
     const decimals = unitSystem === 'SI' ? def.decimalsSi : def.decimalsUs;
@@ -163,14 +175,24 @@ export function LabInputPanel({
       currentSi !== undefined
         ? Number(formatNumber(convertForDisplay(key, currentSi, unitSystem), decimals))
         : '';
+    const status = currentSi !== undefined ? evaluateBiomarker(key, currentSi, sex).status : null;
+    const dotClass =
+      status === 'optimal'
+        ? 'bg-emerald-clin'
+        : status === 'normal_suboptimal'
+        ? 'bg-amber-clin'
+        : status === 'elevated_risk'
+        ? 'bg-vermilion-clin'
+        : 'bg-line';
 
     return (
       <label
         key={key}
         className="block rounded-xl border border-line bg-alabaster/50 px-3 py-2.5 focus-within:border-ink transition-colors"
       >
-        <div className="flex items-center justify-between gap-2 text-[11.5px]">
-          <span className="font-medium text-ink truncate">
+        <div className="flex items-center justify-between gap-1.5 text-[11.5px]">
+          <span className="font-medium text-ink truncate inline-flex items-center gap-1.5">
+            <span className={`h-2 w-2 rounded-full shrink-0 ${dotClass}`} />
             {isZh ? def.nameZh : def.nameEn}
           </span>
           <span className="font-mono text-[10.5px] text-ink-muted shrink-0">{unit}</span>
@@ -193,6 +215,9 @@ export function LabInputPanel({
           }}
           className="mt-1 w-full bg-transparent font-mono text-[15px] font-semibold text-ink tabular-nums outline-none placeholder:text-ink-muted/40"
         />
+        <span className="block text-[10px] font-mono text-ink-muted/85 mt-0.5 truncate">
+          {isZh ? hint.zh : hint.en}
+        </span>
       </label>
     );
   };
@@ -313,9 +338,24 @@ export function LabInputPanel({
         </div>
       )}
 
-      {/* Tab 2: Smart Bilingual Paste Parser */}
+      {/* Tab 2: Smart Bilingual Paste Parser + Drag-and-Drop PDF */}
       {tab === 'paste' && (
-        <div className="space-y-4">
+        <div
+          className={`space-y-4 rounded-2xl transition-colors ${
+            isDraggingPdf ? 'ring-2 ring-emerald-clin bg-emerald-clin/6 p-2 -m-2' : ''
+          }`}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setIsDraggingPdf(true);
+          }}
+          onDragLeave={() => setIsDraggingPdf(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setIsDraggingPdf(false);
+            const file = e.dataTransfer.files?.[0];
+            if (file) void handlePdfUpload(file);
+          }}
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-[13px] text-ink-muted">
               {isZh

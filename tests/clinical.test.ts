@@ -10,6 +10,7 @@ import {
   calculateTyG,
 } from '../src/lib/clinical/engine';
 import { parseLabReportText, SAMPLE_CN_REPORT, SAMPLE_US_REPORT } from '../src/lib/clinical/parser';
+import { evaluateQuickScreener } from '../src/lib/clinical/screener';
 import { buildShareQueryParams, decodeSharePayload } from '../src/lib/clinical/share';
 import { siToUs, usToSi } from '../src/lib/clinical/units';
 import { BIOMARKERS } from '../src/lib/clinical/biomarkers';
@@ -294,4 +295,36 @@ Platelets: 245,000 /uL
 
   const glu = map.get('glucose')!;
   assert.ok(glu && Math.abs(glu.valueSi - 5.4) < 0.01, `Expected GLU 5.4 (not ref range 3.9), got ${glu?.valueSi}`);
+});
+
+test('30-second lifestyle screener returns bounded risk range and 3 priority biomarkers', () => {
+  const healthy = evaluateQuickScreener({
+    age: 30,
+    sex: 'female',
+    sleep: 'regular',
+    exercise: 'active',
+    diet: 'clean',
+    stress: 'energetic',
+  });
+  const strained = evaluateQuickScreener({
+    age: 42,
+    sex: 'male',
+    sleep: 'chronic_late',
+    exercise: 'sedentary',
+    diet: 'high_sugar_late',
+    stress: 'chronic_fatigue',
+  });
+  assert.ok(healthy.vitalityScore > 90 && healthy.estimatedGapMax < 0);
+  assert.ok(strained.vitalityScore < 30 && strained.estimatedGapMin > 2);
+  assert.equal(strained.priorityLabs.length, 3);
+
+  const edge = evaluateQuickScreener({
+    age: Number.NaN,
+    sex: 'male',
+    sleep: 'regular',
+    exercise: 'light',
+    diet: 'takeout',
+    stress: 'afternoon_slump',
+  });
+  assert.ok(Number.isFinite(edge.vitalityScore));
 });

@@ -21,9 +21,10 @@ EXCLUDE_DIRS = {
     ".chrome-tmp",
     "screenshots",
     "_tmp_video_frames",
+    "pay",
 }
 EXCLUDE_EXTS = {".mp4", ".log", ".tsbuildinfo"}
-EXCLUDE_NAMES = {".env", ".env.local", "next-env.d.ts"}
+EXCLUDE_NAMES = {".env", ".env.local", "next-env.d.ts", "wechat.png", "alipay.jpg", "alipay.png"}
 
 
 def run_gh_json(args: list[str], stdin_obj: dict | None = None) -> dict:

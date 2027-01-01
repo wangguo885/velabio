@@ -156,17 +156,26 @@ async function run() {
     assert.ok(initAge && Number.isFinite(Number(initAge)), `Invalid initial PhenoAge: ${initAge}`);
     console.log(`[e2e] Initial engineer persona PhenoAge: ${initAge}`);
 
-    // Scroll to dashboard & capture
-    await client.eval(`document.getElementById('bio-age-result')?.scrollIntoView({ behavior: 'instant' })`);
-    await sleep(400);
+    // Scroll to dashboard/culprits & capture
+    await client.eval(`document.getElementById('culprits')?.scrollIntoView({ behavior: 'instant' })`);
+    await sleep(450);
     await client.screenshot(path.join(SHOTS_DIR, 'desktop-dashboard.png'));
 
-    // Click Levine Reference persona & assert ≈ 42.2
+    // Click Levine Reference persona & wait for 360ms tween -> assert ≈ 42.2
     await client.eval(`document.querySelector('[data-testid="persona-levine-reference"]')?.click()`);
-    await sleep(400);
+    await sleep(900);
     const refAge = Number(await client.eval(`document.querySelector('[data-testid="phenoage-value"]')?.textContent?.trim()`));
     assert.ok(refAge >= 42.0 && refAge <= 42.5, `Expected Levine reference ~42.2, got ${refAge}`);
     console.log(`[e2e] Levine reference persona PhenoAge: ${refAge}`);
+
+    // Test 30-second Quick Habit Screener interaction
+    const beforeScore = Number(await client.eval(`document.querySelector('[data-testid="screener-score"]')?.textContent?.trim()`));
+    await client.eval(`document.querySelector('[data-testid="screener-chronic_late"]')?.click()`);
+    await client.eval(`document.querySelector('[data-testid="screener-sedentary"]')?.click()`);
+    await sleep(300);
+    const afterScore = Number(await client.eval(`document.querySelector('[data-testid="screener-score"]')?.textContent?.trim()`));
+    assert.ok(afterScore < beforeScore, `Expected screener score to drop (${beforeScore} -> ${afterScore})`);
+    console.log(`[e2e] Quick 30s screener interactive: ${beforeScore} -> ${afterScore}`);
 
     // Switch back to engineer persona, test EN/ZH toggle + SI/US toggle
     await client.eval(`document.querySelector('[data-testid="persona-engineer-normal-gap"]')?.click()`);

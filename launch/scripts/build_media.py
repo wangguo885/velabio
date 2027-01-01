@@ -215,7 +215,7 @@ def make_slide_03() -> Image.Image:
     draw.text((64, 272), "支持三甲医院中文 SI 单位 与 美国 Quest/LabCorp US 单位自动识别", font=f_zh(23), fill=INK_MUTED)
 
     # Frame real dashboard screenshot
-    dash_path = SHOTS / "desktop-dashboard.png"
+    dash_path = SHOTS / "desktop-hero.png"
     sim_path = SHOTS / "desktop-simulator.png"
     if dash_path.exists():
         dash = fit_screenshot(dash_path, W - 148, 430)
@@ -281,8 +281,8 @@ def make_producthunt_gallery() -> Image.Image:
     draw.text((56, 196), "Science tells the real biological age.", font=f_serif(52), fill=EMERALD)
     draw.text((56, 274), "Levine PhenoAge 2018  •  CKD-EPI 2021  •  TyG  •  ApoB  •  FIB-4", font=f_mono(20), fill=BRONZE)
 
-    dash_path = SHOTS / "desktop-dashboard.png"
-    mobile_path = SHOTS / "mobile-card.png"
+    dash_path = SHOTS / "desktop-hero.png"
+    mobile_path = SHOTS / "mobile-hero.png"
     if dash_path.exists():
         d = fit_screenshot(dash_path, 860, 440)
         draw.rounded_rectangle([52, 320, 52 + d.width + 8, 320 + d.height + 8], radius=16, fill=SURFACE, outline=INK, width=3)

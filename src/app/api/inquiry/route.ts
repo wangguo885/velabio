@@ -72,6 +72,7 @@ export async function POST(req: Request) {
     forwarded: notifyRes.wecomSent || notifyRes.emailSent || notifyRes.webhookSent,
     channels: {
       wecom: notifyRes.wecomSent,
+      wecomError: notifyRes.wecomSent ? null : notifyRes.wecomErrmsg || 'not_configured',
       email: notifyRes.emailSent,
     },
     message:
