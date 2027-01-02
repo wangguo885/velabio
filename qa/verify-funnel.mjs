@@ -10,7 +10,7 @@ async function run() {
   assert.equal(hRes.status, 200);
   const h = await hRes.json();
   assert.equal(h.status, 'ok');
-  assert.equal(h.version, '2.2.0');
+  assert.equal(h.version, '2.2.1');
   assert.equal(h.notifyEmail, '13637632824@163.com');
   assert.equal(typeof h.wecomConfigured, 'boolean');
   assert.equal(typeof h.emailConfigured, 'boolean');
@@ -120,7 +120,7 @@ async function run() {
   const pHtml = await pRes.text();
   assert.ok(!/50,000\+\s*users|100,000\+\s*happy/i.test(pHtml), 'Forbidden fake social proof detected');
 
-  console.log('[verify-funnel] PASS — health v2.2.0, USD/CNY checkout, pay-confirm, honeypot, license, inquiry & honesty OK.');
+  console.log('[verify-funnel] PASS — health v2.2.1, USD/CNY checkout, pay-confirm, honeypot, license, inquiry & honesty OK.');
 }
 
 run().catch((err) => {

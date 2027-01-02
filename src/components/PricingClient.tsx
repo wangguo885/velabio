@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Building2, Check, KeyRound, ShieldCheck, Sparkles, X } from 'lucide-react';
+import { Building2, Check, ChevronDown, Copy, KeyRound, ShieldCheck, Sparkles, X } from 'lucide-react';
 import { HeaderNav } from './HeaderNav';
 import { SiteFooter } from './SiteFooter';
 import { useAppContext } from './LocaleProvider';
@@ -31,6 +31,7 @@ export function PricingClient() {
   const [payOrg, setPayOrg] = useState('');
   const [payConfirmMsg, setPayConfirmMsg] = useState('');
   const [paySubmitting, setPaySubmitting] = useState(false);
+  const [copiedRemark, setCopiedRemark] = useState(false);
 
   // Inquiry form
   const [email, setEmail] = useState('');
@@ -184,6 +185,70 @@ export function PricingClient() {
       setSubmitting(false);
     }
   };
+
+  const orderRemarkText =
+    qrModal.plan === 'lifetime'
+      ? 'VelaBio-终身买断-299'
+      : qrModal.plan === 'clinic'
+      ? 'VelaBio-诊所版-9800'
+      : 'VelaBio-Pro年付-128';
+
+  const copyOrderRemark = async () => {
+    try {
+      await navigator.clipboard.writeText(orderRemarkText);
+      setCopiedRemark(true);
+      setTimeout(() => setCopiedRemark(false), 1800);
+    } catch {
+      // Clipboard fallback ignored safely
+    }
+  };
+
+  const activeQrUrl =
+    payMethod === 'alipay'
+      ? qrModal.alipayQrUrl || qrModal.wechatQrUrl
+      : qrModal.wechatQrUrl || qrModal.alipayQrUrl;
+  const activeQrLabel =
+    payMethod === 'alipay' && qrModal.alipayQrUrl
+      ? '打开支付宝扫一扫（长按可保存）'
+      : '打开微信扫一扫（长按可保存）';
+
+  const faqs = isZh
+    ? [
+        {
+          q: '付款后多久收到激活码？',
+          a: '微信或支付宝扫码并提交订单尾号后，系统会秒级通知站长企业微信，核对后将专属激活码（VB1...）发至您的邮箱或微信，通常几分钟到数小时内完成；海外 Stripe 卡付成功后会立即在页面显示激活码。',
+        },
+        {
+          q: '换手机或电脑还能继续用吗？',
+          a: '可以。妥善保存您的 VB1 激活码，在自己的新设备打开「价格」页粘贴激活即可恢复 Pro 权益。',
+        },
+        {
+          q: '体检单和血检数值会上传到服务器吗？',
+          a: '绝不上传。PDF 读取、公式计算和历史档案全部只在您的浏览器本地完成，我们服务器上不存任何个人血检值。',
+        },
+        {
+          q: '不满意怎么退款？',
+          a: 'Pro 年付与买断版均支持 14 天无理由全额退款保障，详见《退款政策》页面。',
+        },
+      ]
+    : [
+        {
+          q: 'How fast do I receive my license key?',
+          a: 'Stripe card payments display your VB1 license key immediately upon return. Manual WeChat/Alipay orders trigger an instant WeCom alert and are typically fulfilled within minutes to a few hours.',
+        },
+        {
+          q: 'Can I use my Pro key on another device?',
+          a: 'Yes. Keep your VB1 license key safe and paste it into the activation box on /pricing from any personal device.',
+        },
+        {
+          q: 'Are my raw blood test results uploaded anywhere?',
+          a: 'Never. PDF extraction, clinical equations, and your longitudinal history vault execute 100% client-side in your browser.',
+        },
+        {
+          q: 'What is your refund policy?',
+          a: 'We offer a 14-day full refund guarantee. See /legal/refund for details.',
+        },
+      ];
 
   const prices =
     currency === 'CNY'
@@ -378,6 +443,35 @@ export function PricingClient() {
           )}
         </section>
 
+        {/* Purchase-Confidence FAQ */}
+        <section className="max-w-2xl mx-auto space-y-2.5">
+          <h2 className="font-serif text-xl sm:text-2xl font-medium text-ink text-center mb-4">
+            {isZh ? '付款前常见问题' : 'Frequently Asked Questions'}
+          </h2>
+          {faqs.map((item, idx) => (
+            <details
+              key={idx}
+              className="group rounded-2xl border border-line bg-surface px-5 py-3.5 transition-colors open:border-ink/35"
+            >
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-[14px] font-medium text-ink">
+                <span>{item.q}</span>
+                <ChevronDown className="h-4 w-4 shrink-0 text-ink-muted transition-transform group-open:rotate-180" />
+              </summary>
+              <p className="mt-2.5 text-[13px] leading-relaxed text-ink-muted">
+                {item.a}
+                {idx === 3 && (
+                  <>
+                    {' '}
+                    <a href="/legal/refund" className="underline underline-offset-4 text-ink">
+                      {isZh ? '查看退款政策 →' : 'View Refund Policy →'}
+                    </a>
+                  </>
+                )}
+              </p>
+            </details>
+          ))}
+        </section>
+
         {/* B2B / Founding Reservation Form */}
         <section id="clinic" className="rounded-3xl border border-line bg-surface p-6 sm:p-8 max-w-2xl mx-auto">
           <h2 className="font-serif text-2xl font-medium text-ink">
@@ -471,26 +565,21 @@ export function PricingClient() {
               </button>
             </div>
 
-            {qrModal.wechatQrUrl || qrModal.alipayQrUrl ? (
-              <div className="grid grid-cols-2 gap-3">
-                {qrModal.wechatQrUrl && (
-                  <div className="rounded-2xl border border-line bg-surface p-2 text-center">
-                    <img src={qrModal.wechatQrUrl} alt="微信收款码" className="w-full rounded-xl" />
-                    <span className="text-[11.5px] font-medium text-emerald-clin mt-1 block">微信扫码</span>
-                  </div>
-                )}
-                {qrModal.alipayQrUrl && (
-                  <div className="rounded-2xl border border-line bg-surface p-2 text-center">
-                    <img src={qrModal.alipayQrUrl} alt="支付宝收款码" className="w-full rounded-xl" />
-                    <span className="text-[11.5px] font-medium text-ink mt-1 block">支付宝扫码</span>
-                  </div>
-                )}
+            {/* 3-Step Clear Guidance */}
+            <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-line bg-surface p-2 text-center text-[11px] leading-snug text-ink-muted">
+              <div>
+                <span className="font-mono font-semibold text-ink block">① 扫码付款</span>
+                ¥{qrModal.amountCny}
               </div>
-            ) : (
-              <div className="rounded-2xl border border-amber-clin/35 bg-amber-clin/10 p-3.5 text-[12.5px] text-ink leading-relaxed">
-                站长尚未上传微信/支付宝收款码图片。请先在下方登记您的联系方式，我们会第一时间联系您发码开通（当前<strong>不会扣款</strong>）。
+              <div className="border-x border-line/70 px-1">
+                <span className="font-mono font-semibold text-ink block">② 填尾号</span>
+                单号后 4 位
               </div>
-            )}
+              <div>
+                <span className="font-mono font-semibold text-emerald-clin block">③ 秒收发码</span>
+                直发 VB1 码
+              </div>
+            </div>
 
             <form onSubmit={submitPayConfirm} className="space-y-3">
               <div className="flex gap-2 text-[12px]">
@@ -499,14 +588,41 @@ export function PricingClient() {
                     key={m}
                     type="button"
                     onClick={() => setPayMethod(m)}
-                    className={`flex-1 rounded-full border py-1.5 cursor-pointer ${
-                      payMethod === m ? 'border-ink bg-ink text-alabaster font-medium' : 'border-line bg-surface text-ink'
+                    className={`flex-1 rounded-full border py-2 cursor-pointer transition-colors ${
+                      payMethod === m ? 'border-ink bg-ink text-alabaster font-semibold' : 'border-line bg-surface text-ink hover:border-ink/40'
                     }`}
                   >
                     {m === 'wechat' ? '微信支付' : m === 'alipay' ? '支付宝' : '先预约发码'}
                   </button>
                 ))}
               </div>
+
+              {payMethod !== 'other' && (
+                activeQrUrl ? (
+                  <div className="rounded-2xl border border-line bg-surface p-4 text-center space-y-2.5">
+                    <img
+                      src={activeQrUrl}
+                      alt={payMethod === 'alipay' ? '支付宝收款码' : '微信收款码'}
+                      className="w-full max-w-[230px] mx-auto rounded-2xl border border-line/70"
+                    />
+                    <p className={`text-[12px] font-medium ${payMethod === 'alipay' ? 'text-ink' : 'text-emerald-clin'}`}>
+                      {activeQrLabel}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={copyOrderRemark}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-line bg-alabaster px-3.5 py-1.5 text-[11.5px] font-mono text-ink hover:border-ink/40 cursor-pointer"
+                    >
+                      {copiedRemark ? <Check className="h-3.5 w-3.5 text-emerald-clin" /> : <Copy className="h-3.5 w-3.5 text-ink-muted" />}
+                      {copiedRemark ? `已复制备注：${orderRemarkText}` : `复制转账备注：${orderRemarkText}`}
+                    </button>
+                  </div>
+                ) : (
+                  <div className="rounded-2xl border border-amber-clin/35 bg-amber-clin/10 p-3.5 text-[12.5px] text-ink leading-relaxed">
+                    站长尚未上传微信/支付宝收款码图片。请先在下方登记您的联系方式，我们会第一时间联系您发码开通（当前<strong>不会扣款</strong>）。
+                  </div>
+                )
+              )}
 
               <input
                 type="text"
@@ -521,7 +637,7 @@ export function PricingClient() {
                 required
                 value={orderTail}
                 onChange={(e) => setOrderTail(e.target.value)}
-                placeholder="支付单号后 4–6 位（若预约可填：预约）*"
+                placeholder={payMethod === 'other' ? '填写：预约（优先为您保留早鸟价）*' : '支付单号后 4–6 位 *'}
                 className="w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-[13.5px] outline-none focus:border-ink"
               />
               {qrModal.plan === 'clinic' && (

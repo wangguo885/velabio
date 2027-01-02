@@ -1,6 +1,6 @@
 {
   "name": "velabio",
-  "version": "2.2.0",
+  "version": "2.2.1",
   "private": true,
   "description": "岁衡 · VelaBio — Peer-Reviewed Blood Biomarker & Biological Age Longevity OS (100% On-Device Privacy)",
   "scripts": {
@@ -15,6 +15,8 @@
     "verify:e2e": "node qa/verify-e2e.mjs",
     "verify:seo": "node qa/verify-seo.mjs",
     "verify:funnel": "node qa/verify-funnel.mjs",
+    "verify:local": "node scripts/verify-local.mjs",
+    "verify:prod": "node scripts/verify-prod.mjs",
     "bench": "tsx scripts/bench.ts",
     "issue-key": "tsx scripts/issue-license.ts"
   },
