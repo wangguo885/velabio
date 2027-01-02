@@ -15,15 +15,28 @@ const CMP_CAPTURE = '([<≤＜]\\s*)?';
 const NUM_CAPTURE = '((?:\\d{1,3}(?:,\\d{3})+)|\\d+(?:\\.\\d+)?)';
 const UNIT_CAPTURE = '\\s*(mmol\\/l|mg\\/dl|g\\/dl|g\\/l|umol\\/l|µmol\\/l|μmol\\/l|mg\\/l|u\\/l|iu\\/l|fl|%|10\\^9\\/l|10\\^3\\/ul|10\\^3\\/µl|x10e9\\/l|k\\/ul|\\/ul|\\/µl|pmol\\/l|miu\\/l|mu\\/l|uiu\\/ml|µiu\\/ml|μiu\\/ml|uu\\/ml|µu\\/ml|μu\\/ml)?';
 
+// Pre-compiled module-scope regexes (eliminates per-line/per-rule RegExp allocation)
+const LINE_SPLIT_REGEX = /[\r\n;；]+/;
+const HAS_DIGIT_REGEX = /[0-9]/;
+const COLON_REGEX = /[：]/g;
+const LPAREN_REGEX = /[（]/g;
+const RPAREN_REGEX = /[）]/g;
+const FLAG_SYMBOLS_REGEX = /[↑↓⬆⬇\*]/g;
+const INLINE_REF_RANGE_REGEX = /\(\s*\d+(?:\.\d+)?\s*[-~～—]\s*\d+(?:\.\d+)?\s*[^)]*\)/g;
+const WHITESPACE_REGEX = /\s+/g;
+const NON_TC_LIPID_REGEX = /hdl|ldl|高密度|低密度/i;
+const RDW_SD_REGEX = /rdw[\s-]*sd/i;
+const VALUE_REGEX = new RegExp(`^[^0-9<≤＜]{0,28}${CMP_CAPTURE}${NUM_CAPTURE}${UNIT_CAPTURE}`, 'i');
+
 function cleanLine(line: string): string {
   return line
-    .replace(/[：]/g, ':')
-    .replace(/[（]/g, '(')
-    .replace(/[）]/g, ')')
-    .replace(/[↑↓⬆⬇\*]/g, ' ')
+    .replace(COLON_REGEX, ':')
+    .replace(LPAREN_REGEX, '(')
+    .replace(RPAREN_REGEX, ')')
+    .replace(FLAG_SYMBOLS_REGEX, ' ')
     // Strip inline parenthesized reference ranges so they aren't parsed as results (e.g. GLU (3.9-6.1) 5.4)
-    .replace(/\(\s*\d+(?:\.\d+)?\s*[-~～—]\s*\d+(?:\.\d+)?\s*[^)]*\)/g, ' ')
-    .replace(/\s+/g, ' ')
+    .replace(INLINE_REF_RANGE_REGEX, ' ')
+    .replace(WHITESPACE_REGEX, ' ')
     .trim();
 }
 
@@ -258,38 +271,38 @@ export function parseLabReportText(rawText: string, preferredUnitSystem: UnitSys
     return { fields: [], unmatchedCount: 0 };
   }
 
-  const lines = rawText
-    .split(/[\r\n;；]+/)
-    .map(cleanLine)
-    .filter((l) => l.length > 1);
-
+  const rawLines = rawText.split(LINE_SPLIT_REGEX);
   const seen = new Set<BiomarkerKey>();
   const fields: ParsedLabField[] = [];
   let unmatchedCount = 0;
 
-  for (const line of lines) {
+  for (let li = 0; li < rawLines.length; li += 1) {
+    const line = cleanLine(rawLines[li]);
+    if (line.length <= 1 || !HAS_DIGIT_REGEX.test(line)) continue;
+
     let matched = false;
-    for (const rule of ALIAS_RULES) {
+    for (let ri = 0; ri < ALIAS_RULES.length; ri += 1) {
+      const rule = ALIAS_RULES[ri];
       if (seen.has(rule.key)) continue;
 
-      for (const pat of rule.patterns) {
-        const hit = pat.exec(line);
+      const patterns = rule.patterns;
+      for (let pi = 0; pi < patterns.length; pi += 1) {
+        const hit = patterns[pi].exec(line);
         if (!hit) continue;
 
         // Avoid confusing non-HDL / HDL / LDL with Total Cholesterol or RDW-SD with RDW-CV
-        if (rule.key === 'totalCholesterol' && /hdl|ldl|高密度|低密度/i.test(line)) continue;
-        if (rule.key === 'rdw' && /rdw[\s-]*sd/i.test(line)) continue;
+        if (rule.key === 'totalCholesterol' && NON_TC_LIPID_REGEX.test(line)) continue;
+        if (rule.key === 'rdw' && RDW_SD_REGEX.test(line)) continue;
 
         const after = line.slice(hit.index + hit[0].length);
-        const valueRegex = new RegExp(`^[^0-9<≤＜]{0,28}${CMP_CAPTURE}${NUM_CAPTURE}${UNIT_CAPTURE}`, 'i');
-        const vm = valueRegex.exec(after);
+        const vm = VALUE_REGEX.exec(after);
         if (!vm) continue;
 
         const belowLimit = Boolean(vm[1]);
-        const rawValue = Number.parseFloat(vm[2].replace(/,/g, ''));
+        const rawValue = Number.parseFloat(vm[2].includes(',') ? vm[2].replace(/,/g, '') : vm[2]);
         if (!Number.isFinite(rawValue) || rawValue <= 0) continue;
 
-        const unitText = (vm[3] || '').toLowerCase().replace(/\s+/g, '');
+        const unitText = vm[3] ? vm[3].toLowerCase().replace(WHITESPACE_REGEX, '') : '';
         const converted = rule.detectUnit(rawValue, unitText, preferredUnitSystem);
 
         let finalSi = converted.valueSi;
@@ -317,7 +330,7 @@ export function parseLabReportText(rawText: string, preferredUnitSystem: UnitSys
       if (matched) break;
     }
 
-    if (!matched && /[0-9]/.test(line)) {
+    if (!matched) {
       unmatchedCount += 1;
     }
   }

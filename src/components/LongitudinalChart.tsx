@@ -1,5 +1,7 @@
 'use client';
 
+import { memo } from 'react';
+
 import { TrendingDown } from 'lucide-react';
 import { calculatePhenoAge } from '@/lib/clinical/engine';
 import type { Locale, SavedLabEntry } from '@/lib/clinical/types';
@@ -11,7 +13,7 @@ interface LongitudinalChartProps {
   onSeedDemoHistory?: () => void;
 }
 
-export function LongitudinalChart({ history, locale, isDemo = false, onSeedDemoHistory }: LongitudinalChartProps) {
+export const LongitudinalChart = memo(function LongitudinalChart({ history, locale, isDemo = false, onSeedDemoHistory }: LongitudinalChartProps) {
   const isZh = locale === 'zh';
 
   const points = [...history]
@@ -152,4 +154,4 @@ export function LongitudinalChart({ history, locale, isDemo = false, onSeedDemoH
       </div>
     </section>
   );
-}
+});

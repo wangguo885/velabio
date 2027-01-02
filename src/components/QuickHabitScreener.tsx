@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { ArrowRight, FlaskConical, Zap } from 'lucide-react';
 import { BIOMARKER_MAP } from '@/lib/clinical/biomarkers';
 import {
@@ -20,7 +20,7 @@ interface QuickHabitScreenerProps {
   onGoToLabImport: () => void;
 }
 
-export function QuickHabitScreener({
+export const QuickHabitScreener = memo(function QuickHabitScreener({
   locale,
   initialAge,
   initialSex,
@@ -233,4 +233,4 @@ export function QuickHabitScreener({
       </div>
     </section>
   );
-}
+});

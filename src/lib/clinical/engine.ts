@@ -77,14 +77,34 @@ function sanitizeCoreInput(valuesSi: BiomarkerValuesSi) {
   };
 }
 
+function phenoAgeFromXb(xb: number): number {
+  const safeNegLnOneMinusM = Math.max(GOMPERTZ_SCALE * Math.exp(clamp(xb, -25, 15)), 1e-12);
+  return (
+    LEVINE.mortalityIntercept +
+    Math.log(LEVINE.mortalityFactor * safeNegLnOneMinusM) / LEVINE.mortalitySlope
+  );
+}
+
+const LEVINE_LINEAR_COEFF: Record<string, number> = {
+  albumin: LEVINE.albumin,
+  creatinine: LEVINE.creatinine,
+  glucose: LEVINE.glucose,
+  lymphocytePct: LEVINE.lymphocytePct,
+  mcv: LEVINE.mcv,
+  rdw: LEVINE.rdw,
+  alp: LEVINE.alp,
+  wbc: LEVINE.wbc,
+};
+
 function computeRawLevine(age: number, core: ReturnType<typeof sanitizeCoreInput>) {
   const crpMgDl = Math.max(crpMgLToMgDl(core.crpMgL), 0.005); // prevents ln(0) = -Infinity
+  const lnCrp = Math.log(crpMgDl);
   const xb =
     LEVINE.intercept +
     LEVINE.albumin * core.albumin +
     LEVINE.creatinine * core.creatinine +
     LEVINE.glucose * core.glucose +
-    LEVINE.lnCrpMgDl * Math.log(crpMgDl) +
+    LEVINE.lnCrpMgDl * lnCrp +
     LEVINE.lymphocytePct * core.lymphocytePct +
     LEVINE.mcv * core.mcv +
     LEVINE.rdw * core.rdw +
@@ -99,7 +119,7 @@ function computeRawLevine(age: number, core: ReturnType<typeof sanitizeCoreInput
     LEVINE.mortalityIntercept +
     Math.log(LEVINE.mortalityFactor * safeNegLnOneMinusM) / LEVINE.mortalitySlope;
 
-  return { xb, mortality10Yr, rawPhenoAge };
+  return { xb, lnCrp, mortality10Yr, rawPhenoAge };
 }
 
 export function evaluateBiomarker(key: BiomarkerKey, rawValSi: number, sex: Sex = 'male'): BiomarkerEvaluation {
@@ -171,7 +191,7 @@ export function calculatePhenoAge(input: LabPanelInput): PhenoAgeResult {
   const isEstimated = missingCoreKeys.length > 0;
 
   const core = sanitizeCoreInput(input.valuesSi);
-  const { xb, mortality10Yr, rawPhenoAge } = computeRawLevine(chronologicalAge, core);
+  const { xb, lnCrp, mortality10Yr, rawPhenoAge } = computeRawLevine(chronologicalAge, core);
 
   const clampedDisplay = rawPhenoAge < 10 || rawPhenoAge > 120 || !Number.isFinite(rawPhenoAge);
   const phenoAge = Number.isFinite(rawPhenoAge) ? clamp(rawPhenoAge, 10, 120) : chronologicalAge;
@@ -196,25 +216,30 @@ export function calculatePhenoAge(input: LabPanelInput): PhenoAgeResult {
     (e) => e.inHospitalRange && e.status === 'normal_suboptimal'
   ).length;
 
-  const contributions: BiomarkerContribution[] = CORE_KEYS.map((key) => {
+  // Scalar delta partial substitution — zero object clones, mathematically identical to full recomputation
+  const contributions: BiomarkerContribution[] = new Array(CORE_KEYS.length);
+  for (let i = 0; i < CORE_KEYS.length; i += 1) {
+    const key = CORE_KEYS[i];
+    const ev = coreEvaluations[i];
     const optTargetSi = getOptimalTargetSi(key, sex);
-    const modifiedCore = { ...core };
+    let optXb: number;
     if (key === 'crp') {
-      modifiedCore.crpMgL = optTargetSi;
+      const optCrpMgDl = Math.max(crpMgLToMgDl(optTargetSi), 0.005);
+      optXb = xb + LEVINE.lnCrpMgDl * (Math.log(optCrpMgDl) - lnCrp);
     } else {
-      (modifiedCore as Record<string, number>)[key] = optTargetSi;
+      const currentVal = core[key as keyof typeof core] as number;
+      optXb = xb + LEVINE_LINEAR_COEFF[key] * (optTargetSi - currentVal);
     }
-    const modified = computeRawLevine(chronologicalAge, modifiedCore);
-    const yearsImpact = rawPhenoAge - modified.rawPhenoAge;
-    const ev = coreEvaluations.find((e) => e.key === key)!;
-    return {
+    const yearsImpact = rawPhenoAge - phenoAgeFromXb(optXb);
+    contributions[i] = {
       key,
       currentSi: ev.valueSi,
       optimalMidSi: optTargetSi,
       yearsImpact: Number.isFinite(yearsImpact) ? yearsImpact : 0,
       status: ev.status,
     };
-  }).sort((a, b) => b.yearsImpact - a.yearsImpact);
+  }
+  contributions.sort((a, b) => b.yearsImpact - a.yearsImpact);
 
   return {
     chronologicalAge,

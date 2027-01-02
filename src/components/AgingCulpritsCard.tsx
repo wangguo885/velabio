@@ -1,5 +1,7 @@
 'use client';
 
+import { memo } from 'react';
+
 import { AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { BIOMARKER_MAP } from '@/lib/clinical/biomarkers';
 import { BIOMARKER_SHEET_HINTS } from '@/lib/clinical/screener';
@@ -71,7 +73,7 @@ function OrganRadarSvg({ scores, locale }: { scores: ClinicalReport['systemScore
   );
 }
 
-export function AgingCulpritsCard({ report, locale, unitSystem }: AgingCulpritsCardProps) {
+export const AgingCulpritsCard = memo(function AgingCulpritsCard({ report, locale, unitSystem }: AgingCulpritsCardProps) {
   const isZh = locale === 'zh';
   const pa = report.phenoAge;
   const top3 = pa.contributions.slice(0, 3);
@@ -194,4 +196,4 @@ export function AgingCulpritsCard({ report, locale, unitSystem }: AgingCulpritsC
       </div>
     </section>
   );
-}
+});

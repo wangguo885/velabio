@@ -246,6 +246,19 @@ export interface BiomarkerGuide {
   citations: string[];
 }
 
+export interface BiomarkerGuideSummary {
+  slug: string;
+  shortLabel: string;
+  titleEn: string;
+  titleZh: string;
+  metaDescriptionEn: string;
+  whyItMattersZh: string;
+  hospitalNormalEn: string;
+  hospitalNormalZh: string;
+  longevityOptimalEn: string;
+  longevityOptimalZh: string;
+}
+
 export interface ShareScorecardPayload {
   age: number;
   bio: number;

@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import dynamic from 'next/dynamic';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { HeaderNav } from './HeaderNav';
 import { SiteFooter } from './SiteFooter';
 import { HeroStage } from './HeroStage';
@@ -9,14 +10,34 @@ import { QuickHabitScreener } from './QuickHabitScreener';
 import { LabInputPanel } from './LabInputPanel';
 import { BiomarkerRangeList } from './BiomarkerRangeList';
 import { WhatIfSimulator } from './WhatIfSimulator';
-import { ProtocolAndBrief } from './ProtocolAndBrief';
-import { LongitudinalChart } from './LongitudinalChart';
-import { ShareScorecardModal } from './ShareScorecardModal';
 import { ProAccessBanner } from './ProAccessBanner';
 import { useAppContext } from './LocaleProvider';
 import { buildClinicalReport, calculatePhenoAge } from '@/lib/clinical/engine';
 import { CLINICAL_PERSONAS } from '@/lib/clinical/presets';
 import type { BiomarkerKey, BiomarkerValuesSi, SavedLabEntry, Sex } from '@/lib/clinical/types';
+
+const LongitudinalChart = dynamic(
+  () => import('./LongitudinalChart').then((m) => m.LongitudinalChart),
+  {
+    loading: () => (
+      <div className="h-44 rounded-3xl border border-line bg-surface animate-pulse" />
+    ),
+  }
+);
+
+const ProtocolAndBrief = dynamic(
+  () => import('./ProtocolAndBrief').then((m) => m.ProtocolAndBrief),
+  {
+    loading: () => (
+      <div className="h-64 rounded-3xl border border-line bg-surface animate-pulse" />
+    ),
+  }
+);
+
+const ShareScorecardModal = dynamic(
+  () => import('./ShareScorecardModal').then((m) => m.ShareScorecardModal),
+  { ssr: false }
+);
 
 const STORAGE_KEY = 'velabio.vault.v1';
 
@@ -47,14 +68,14 @@ export function VelaBioWorkspace() {
     }
   }, []);
 
-  const persistUserHistory = (next: SavedLabEntry[]) => {
+  const persistUserHistory = useCallback((next: SavedLabEntry[]) => {
     setUserHistory(next);
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ history: next }));
     } catch {
       // Ignore quota errors
     }
-  };
+  }, []);
 
   const report = useMemo(
     () => buildClinicalReport({ age, sex, valuesSi }),
@@ -64,7 +85,7 @@ export function VelaBioWorkspace() {
   const isDemoPersona = activePersonaId !== 'custom';
   const activePersona = CLINICAL_PERSONAS.find((x) => x.id === activePersonaId);
 
-  const selectPersona = (id: string) => {
+  const selectPersona = useCallback((id: string) => {
     const p = CLINICAL_PERSONAS.find((x) => x.id === id);
     if (!p) return;
     setActivePersonaId(p.id);
@@ -73,14 +94,26 @@ export function VelaBioWorkspace() {
     setValuesSi(p.valuesSi);
     setPreviewSampleTrend(false);
     setVaultNotice('');
-  };
+  }, []);
 
-  const jumpToInputTab = (tab: 'guided' | 'paste' | 'vault') => {
+  const jumpToInputTab = useCallback((tab: 'guided' | 'paste' | 'vault') => {
     setRequestedTab({ tab, nonce: Date.now() });
     document.getElementById('lab-input')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
+  }, []);
 
-  const handleValueChange = (key: BiomarkerKey, valueSi: number | undefined) => {
+  const handleOpenPaste = useCallback(() => jumpToInputTab('paste'), [jumpToInputTab]);
+  const handleOpenGuided = useCallback(() => jumpToInputTab('guided'), [jumpToInputTab]);
+  const handleOpenScreener = useCallback(() => {
+    document.getElementById('quick-screener')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, []);
+  const handleJumpSimulator = useCallback(() => {
+    document.getElementById('simulator')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, []);
+  const handleOpenShare = useCallback(() => setShareOpen(true), []);
+  const handleCloseShare = useCallback(() => setShareOpen(false), []);
+  const handleSeedDemoHistory = useCallback(() => setPreviewSampleTrend(true), []);
+
+  const handleValueChange = useCallback((key: BiomarkerKey, valueSi: number | undefined) => {
     setActivePersonaId('custom');
     setPreviewSampleTrend(false);
     setValuesSi((prev) => {
@@ -89,15 +122,15 @@ export function VelaBioWorkspace() {
       else next[key] = valueSi;
       return next;
     });
-  };
+  }, []);
 
-  const handleBulkApplySi = (patch: BiomarkerValuesSi) => {
+  const handleBulkApplySi = useCallback((patch: BiomarkerValuesSi) => {
     setActivePersonaId('custom');
     setPreviewSampleTrend(false);
     setValuesSi((prev) => ({ ...prev, ...patch }));
-  };
+  }, []);
 
-  const handleSaveSnapshot = (label: string, date: string) => {
+  const handleSaveSnapshot = useCallback((label: string, date: string) => {
     if (!license.active && userHistory.length >= 1) {
       setVaultNotice(
         locale === 'zh'
@@ -119,7 +152,34 @@ export function VelaBioWorkspace() {
     };
     setVaultNotice('');
     persistUserHistory([entry, ...userHistory]);
-  };
+  }, [age, license.active, locale, persistUserHistory, sex, userHistory, valuesSi]);
+
+  const handleAgeChange = useCallback((a: number) => {
+    setActivePersonaId('custom');
+    setAge(a);
+  }, []);
+
+  const handleSexChange = useCallback((s: Sex) => {
+    setActivePersonaId('custom');
+    setSex(s);
+  }, []);
+
+  const handleLoadSnapshot = useCallback((entry: SavedLabEntry) => {
+    setActivePersonaId('custom');
+    setAge(entry.age);
+    setSex(entry.sex);
+    setValuesSi(entry.valuesSi);
+  }, []);
+
+  const handleDeleteSnapshot = useCallback((id: string) => {
+    persistUserHistory(userHistory.filter((e) => e.id !== id));
+  }, [persistUserHistory, userHistory]);
+
+  const handleLocaleChange = useCallback((next: 'zh' | 'en') => {
+    setLocale(next);
+    if (next === 'en' && unitSystem === 'SI') setUnitSystem('US');
+    if (next === 'zh' && unitSystem === 'US') setUnitSystem('SI');
+  }, [setLocale, setUnitSystem, unitSystem]);
 
   const chartHistory =
     userHistory.length >= 2
@@ -146,11 +206,7 @@ export function VelaBioWorkspace() {
     <div className="min-h-screen bg-alabaster text-ink">
       <HeaderNav
         locale={locale}
-        onLocaleChange={(next) => {
-          setLocale(next);
-          if (next === 'en' && unitSystem === 'SI') setUnitSystem('US');
-          if (next === 'zh' && unitSystem === 'US') setUnitSystem('SI');
-        }}
+        onLocaleChange={handleLocaleChange}
         unitSystem={unitSystem}
         onUnitSystemChange={setUnitSystem}
         showUnitToggle
@@ -164,15 +220,11 @@ export function VelaBioWorkspace() {
           locale={locale}
           activePersonaId={activePersonaId}
           onSelectPersona={selectPersona}
-          onOpenPaste={() => jumpToInputTab('paste')}
-          onOpenGuided={() => jumpToInputTab('guided')}
-          onOpenScreener={() =>
-            document.getElementById('quick-screener')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-          }
-          onOpenShare={() => setShareOpen(true)}
-          onJumpSimulator={() =>
-            document.getElementById('simulator')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-          }
+          onOpenPaste={handleOpenPaste}
+          onOpenGuided={handleOpenGuided}
+          onOpenScreener={handleOpenScreener}
+          onOpenShare={handleOpenShare}
+          onJumpSimulator={handleJumpSimulator}
         />
 
         {/* Effortless Quick-Jump Journey Strip */}
@@ -199,7 +251,7 @@ export function VelaBioWorkspace() {
           locale={locale}
           initialAge={age}
           initialSex={sex}
-          onGoToLabImport={() => jumpToInputTab('paste')}
+          onGoToLabImport={handleOpenPaste}
         />
 
         {/* Input / Smart Paste / Drag-and-Drop PDF / Vault */}
@@ -221,25 +273,14 @@ export function VelaBioWorkspace() {
             valuesSi={valuesSi}
             history={userHistory}
             requestedTab={requestedTab}
-            onAgeChange={(a) => {
-              setActivePersonaId('custom');
-              setAge(a);
-            }}
-            onSexChange={(s) => {
-              setActivePersonaId('custom');
-              setSex(s);
-            }}
+            onAgeChange={handleAgeChange}
+            onSexChange={handleSexChange}
             onValueChange={handleValueChange}
             onBulkApplySi={handleBulkApplySi}
             onSaveSnapshot={handleSaveSnapshot}
-            onLoadSnapshot={(entry) => {
-              setActivePersonaId('custom');
-              setAge(entry.age);
-              setSex(entry.sex);
-              setValuesSi(entry.valuesSi);
-            }}
-            onDeleteSnapshot={(id) => persistUserHistory(userHistory.filter((e) => e.id !== id))}
-            onImportHistory={(entries) => persistUserHistory(entries)}
+            onLoadSnapshot={handleLoadSnapshot}
+            onDeleteSnapshot={handleDeleteSnapshot}
+            onImportHistory={persistUserHistory}
           />
         </div>
 
@@ -268,7 +309,7 @@ export function VelaBioWorkspace() {
           history={chartHistory}
           locale={locale}
           isDemo={showingDemoChart}
-          onSeedDemoHistory={() => setPreviewSampleTrend(true)}
+          onSeedDemoHistory={handleSeedDemoHistory}
         />
 
         {/* Evidence Protocol & Clinician Brief */}
@@ -282,12 +323,14 @@ export function VelaBioWorkspace() {
 
       <SiteFooter locale={locale} />
 
-      <ShareScorecardModal
-        open={shareOpen}
-        onClose={() => setShareOpen(false)}
-        report={report}
-        locale={locale}
-      />
+      {shareOpen ? (
+        <ShareScorecardModal
+          open={shareOpen}
+          onClose={handleCloseShare}
+          report={report}
+          locale={locale}
+        />
+      ) : null}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { ArrowRight, RotateCcw, SlidersHorizontal, Sparkles } from 'lucide-react';
 import { AnimatedNumber } from './AnimatedNumber';
 import { BIOMARKER_MAP } from '@/lib/clinical/biomarkers';
@@ -55,7 +55,7 @@ const HABIT_PRESETS: HabitPreset[] = [
   },
 ];
 
-export function WhatIfSimulator({
+export const WhatIfSimulator = memo(function WhatIfSimulator({
   age,
   sex,
   baseValuesSi,
@@ -280,4 +280,4 @@ export function WhatIfSimulator({
       </div>
     </section>
   );
-}
+});

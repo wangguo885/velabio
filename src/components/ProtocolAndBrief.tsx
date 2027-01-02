@@ -1,5 +1,7 @@
 'use client';
 
+import { memo } from 'react';
+
 import Link from 'next/link';
 import { FileDown, FlaskConical, Lock, Sparkles, Stethoscope } from 'lucide-react';
 import { useAppContext } from './LocaleProvider';
@@ -11,7 +13,7 @@ interface ProtocolAndBriefProps {
   isDemoPersona?: boolean;
 }
 
-export function ProtocolAndBrief({ report, locale, isDemoPersona = false }: ProtocolAndBriefProps) {
+export const ProtocolAndBrief = memo(function ProtocolAndBrief({ report, locale, isDemoPersona = false }: ProtocolAndBriefProps) {
   const isZh = locale === 'zh';
   const { license } = useAppContext();
   const unlocked = license.active || isDemoPersona;
@@ -158,4 +160,4 @@ export function ProtocolAndBrief({ report, locale, isDemoPersona = false }: Prot
       </section>
     </div>
   );
-}
+});

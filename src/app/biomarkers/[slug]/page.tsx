@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { BiomarkerDetailClient } from '@/components/BiomarkerDetailClient';
-import { BIOMARKER_GUIDES, GUIDE_BY_SLUG } from '@/lib/clinical/biomarkers';
+import { BIOMARKER_GUIDES, GUIDE_BY_SLUG } from '@/lib/clinical/guides';
 import { getSiteUrl } from '@/lib/site';
 
 interface PageProps {

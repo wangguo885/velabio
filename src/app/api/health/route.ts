@@ -23,7 +23,7 @@ export async function GET() {
   return NextResponse.json({
     status: 'ok',
     app: 'velabio',
-    version: '1.1.0',
+    version: '2.2.0',
     stripeConfigured,
     chinaPayLinksConfigured,
     chinaQrConfigured,

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { AlertCircle, BookOpen, CheckCircle2, Info } from 'lucide-react';
 import Link from 'next/link';
 import { BIOMARKER_MAP, getBiomarkerRanges } from '@/lib/clinical/biomarkers';
@@ -111,7 +111,7 @@ function DualZoneBar({ ev, unitSystem, sex }: { ev: BiomarkerEvaluation; unitSys
   );
 }
 
-export function BiomarkerRangeList({ report, locale, unitSystem, sex }: BiomarkerRangeListProps) {
+export const BiomarkerRangeList = memo(function BiomarkerRangeList({ report, locale, unitSystem, sex }: BiomarkerRangeListProps) {
   const isZh = locale === 'zh';
   const [filter, setFilter] = useState<'all' | 'attention' | BiomarkerSystem>('all');
   const contribMap = new Map(report.phenoAge.contributions.map((c) => [c.key, c.yearsImpact]));
@@ -350,4 +350,4 @@ export function BiomarkerRangeList({ report, locale, unitSystem, sex }: Biomarke
       </section>
     </div>
   );
-}
+});

@@ -5,9 +5,13 @@ import { ArrowRight, BookOpen } from 'lucide-react';
 import { HeaderNav } from './HeaderNav';
 import { SiteFooter } from './SiteFooter';
 import { useAppContext } from './LocaleProvider';
-import { BIOMARKER_GUIDES } from '@/lib/clinical/biomarkers';
+import type { BiomarkerGuideSummary } from '@/lib/clinical/types';
 
-export function BiomarkersLibraryClient() {
+interface BiomarkersLibraryClientProps {
+  guides: BiomarkerGuideSummary[];
+}
+
+export function BiomarkersLibraryClient({ guides }: BiomarkersLibraryClientProps) {
   const { locale } = useAppContext();
   const isZh = locale === 'zh';
 
@@ -32,7 +36,7 @@ export function BiomarkersLibraryClient() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {BIOMARKER_GUIDES.map((g) => (
+          {guides.map((g) => (
             <Link
               key={g.slug}
               href={`/biomarkers/${g.slug}`}

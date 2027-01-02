@@ -1,5 +1,5 @@
 import type { MetadataRoute } from 'next';
-import { BIOMARKER_GUIDES } from '@/lib/clinical/biomarkers';
+import { BIOMARKER_GUIDES } from '@/lib/clinical/guides';
 import { getSiteUrl } from '@/lib/site';
 
 export default function sitemap(): MetadataRoute.Sitemap {
