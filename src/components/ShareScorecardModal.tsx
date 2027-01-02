@@ -23,6 +23,7 @@ export function ShareScorecardModal({ open, onClose, report, locale }: ShareScor
   const [privacyShield, setPrivacyShield] = useState(true);
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedCaption, setCopiedCaption] = useState(false);
+  const [copiedChallenge, setCopiedChallenge] = useState(false);
   const [pngUrl, setPngUrl] = useState<string>('');
 
   useEffect(() => {
@@ -277,6 +278,10 @@ export function ShareScorecardModal({ open, onClose, report, locale }: ShareScor
     ? `刚用「岁衡 · VelaBio」跑了一遍我的体检血检（纯本地零上传），基于 Levine 2018 PhenoAge 论文公式算出生物年龄 ${pa.phenoAge.toFixed(1)} 岁（相对实际年龄 ${deltaStr} 岁，衰老速率 ${pa.paceRatio.toFixed(2)}×）。你以为的「体检正常」其实藏着很多长寿优化空间：${shareUrl}`
     : `Just ran my routine blood panel through VelaBio (100% on-device, zero upload) using the exact Levine 2018 PhenoAge formula: Biological Age ${pa.phenoAge.toFixed(1)} (${deltaStr} yrs vs age ${pa.chronologicalAge}, ${pa.paceRatio.toFixed(2)}× pace). Worth checking what "normal" labs hide: ${shareUrl}`;
 
+  const challengeText = isZh
+    ? `我刚测出自己的真实生物年龄是 ${pa.phenoAge.toFixed(1)} 岁（实际 ${pa.chronologicalAge} 岁，差值 ${deltaStr} 岁）！敢不敢把你的体检单扔进去测一下，PK 谁老得更慢？纯本地零上传 👉 ${origin}`
+    : `My Levine PhenoAge just came back at ${pa.phenoAge.toFixed(1)} (${deltaStr} yrs vs age ${pa.chronologicalAge}). Zero-upload — dare to compare yours? 👉 ${origin}`;
+
   const downloadPng = () => {
     if (!pngUrl) return;
     const a = document.createElement('a');
@@ -412,6 +417,22 @@ export function ShareScorecardModal({ open, onClose, report, locale }: ShareScor
               {copiedCaption ? <Check className="h-4 w-4 text-emerald-clin" /> : <Copy className="h-4 w-4" />}
               {copiedCaption ? (isZh ? '已复制发帖文案' : 'Caption Copied') : (isZh ? '复制发帖推荐文案' : 'Copy Social Post Caption')}
             </button>
+
+            <button
+              type="button"
+              onClick={() => copyText(challengeText, setCopiedChallenge)}
+              className="w-full inline-flex items-center justify-center gap-2 rounded-full border border-emerald-clin/40 bg-emerald-clin/8 px-5 py-2.5 text-[13px] font-semibold text-emerald-clin hover:bg-emerald-clin/15 cursor-pointer"
+            >
+              {copiedChallenge ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+              {copiedChallenge ? (isZh ? '已复制群聊 PK 战书' : 'Challenge Copied') : (isZh ? '复制微信群 / 伴侣 PK 挑战文案' : 'Copy Friend PK Challenge')}
+            </button>
+
+            <a
+              href="/press#apply"
+              className="block text-center text-[12px] font-medium text-bronze hover:underline underline-offset-4"
+            >
+              {isZh ? '🎁 发小红书 / 朋友圈晒此图，可免费领 30 天 Pro →' : '🎁 Post your card to claim 30 days of free Pro →'}
+            </a>
 
             <p className="font-mono text-[10.5px] text-ink-muted break-all bg-surface border border-line rounded-xl p-2.5">
               {shareUrl}

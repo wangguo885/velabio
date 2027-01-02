@@ -19,6 +19,9 @@ export function SiteFooter({ locale }: { locale: Locale }) {
         </div>
 
         <div className="flex flex-wrap items-center gap-4 text-[12px] font-medium">
+          <Link href="/press" className="text-emerald-clin hover:underline underline-offset-4">
+            {isZh ? '分销合作 / 晒单送Pro' : 'Affiliates & Press'}
+          </Link>
           <Link href="/legal/privacy" className="hover:text-ink underline-offset-4 hover:underline">
             {isZh ? '隐私政策' : 'Privacy'}
           </Link>

@@ -7,6 +7,7 @@ import json
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -33,13 +34,22 @@ def run_gh_json(args: list[str], stdin_obj: dict | None = None) -> dict:
     if stdin_obj is not None:
         cmd += ["--input", "-"]
     stdin_data = json.dumps(stdin_obj).encode("utf-8") if stdin_obj is not None else None
-    res = subprocess.run(cmd, input=stdin_data, capture_output=True)
-    if res.returncode != 0:
-        raise RuntimeError(
-            f"gh api {' '.join(args)} failed:\n{res.stderr.decode('utf-8', errors='replace')}\n{res.stdout.decode('utf-8', errors='replace')}"
+    last_err = ""
+    for attempt in range(3):
+        res = subprocess.run(cmd, input=stdin_data, capture_output=True)
+        if res.returncode == 0:
+            out = res.stdout.decode("utf-8", errors="replace").strip()
+            return json.loads(out) if out else {}
+        last_err = (
+            f"gh api {' '.join(args)} failed:\n"
+            f"{res.stderr.decode('utf-8', errors='replace')}\n"
+            f"{res.stdout.decode('utf-8', errors='replace')}"
         )
-    out = res.stdout.decode("utf-8", errors="replace").strip()
-    return json.loads(out) if out else {}
+        # Don't retry 404 ref lookups on empty repo initialization
+        if "git/ref/heads/main" in " ".join(args):
+            break
+        time.sleep(1.5 * (attempt + 1))
+    raise RuntimeError(last_err)
 
 
 def collect_files() -> list[Path]:

@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>岁衡 · VelaBio — 一键全网分发控制台</title>
+  <style>
+    :root { --bg:#0e1211; --card:#171d1b; --line:#2c3632; --fg:#f7f5f0; --muted:#9ea7a2; --em:#10b981; --emg:#5ce1b8; --gold:#d4af37; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif; background:var(--bg); color:var(--fg); padding:32px 18px 80px; }
+    .wrap { max-width:980px; margin:0 auto; }
+    h1 { font-size:32px; margin:0 0 8px; }
+    .sub { color:var(--muted); margin:0 0 28px; font-size:14px; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(290px,1fr)); gap:16px; margin-bottom:28px; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:18px 20px; display:flex; flex-direction:column; gap:10px; }
+    .tag { display:inline-block; width:fit-content; font-size:11px; padding:3px 10px; border-radius:99px; background:rgba(16,185,129,.16); color:var(--emg); font-weight:600; }
+    .tag.gold { background:rgba(212,175,55,.18); color:#f3d999; }
+    h2 { font-size:17px; margin:0; }
+    pre { margin:0; white-space:pre-wrap; word-break:break-word; font-family:ui-monospace,Consolas,"Microsoft YaHei",monospace; font-size:12.5px; background:#0b0f0e; border:1px solid var(--line); border-radius:12px; padding:12px; color:#d8ddd9; max-height:220px; overflow:auto; }
+    .row { display:flex; flex-wrap:wrap; gap:8px; margin-top:auto; }
+    a.btn, button.btn { cursor:pointer; text-decoration:none; border:none; border-radius:99px; padding:9px 16px; font-size:13px; font-weight:600; display:inline-flex; align-items:center; gap:6px; }
+    .primary { background:var(--em); color:#051a13; }
+    .ghost { background:#232c29; color:var(--fg); border:1px solid var(--line); }
+    .status { font-size:12px; color:var(--emg); min-height:16px; }
+    .section-title { font-size:20px; margin:28px 0 12px; border-left:4px solid var(--em); padding-left:10px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>🚀 岁衡 · VelaBio 一键全网分发控制台</h1>
+    <p class="sub">所有海外直发链接已预填标题和网址（velabio.vercel.app），所有国内文案点一下直接复制；不用再手打一个字。</p>
+
+    <div class="section-title">一、海外高流量平台（点按钮直接带标题打开）</div>
+    <div class="grid">
+      <div class="card">
+        <span class="tag">Twitter / X</span>
+        <h2>一键发推文（带话题）</h2>
+        <div class="row">
+          <a class="btn primary" target="_blank" href="https://twitter.com/intent/tweet?text=Your%20annual%20blood%20test%20said%20%22Normal.%22%20Peer-reviewed%20aging%20science%20(Levine%20PhenoAge%202018)%20tells%20the%20real%20biological%20age.%0A%0A100%25%20on-device%20zero%20upload%20%E2%80%A2%20SI%20%26%20US%20units%20%E2%80%A2%2030s%20quick%20screener%20%E2%80%A2%20Free%20to%20try%3A&url=https%3A%2F%2Fvelabio.vercel.app">一键打开 X 发布 →</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <span class="tag">Hacker News</span>
+        <h2>Show HN（极客精准爆量）</h2>
+        <div class="row">
+          <a class="btn primary" target="_blank" href="https://news.ycombinator.com/submitlink?u=https%3A%2F%2Fvelabio.vercel.app&t=Show%20HN%3A%20Zero-upload%20Levine%20PhenoAge%20%26%20blood%20biomarker%20calculator%20(EN%2FZH%2C%20SI%2FUS)">一键提交 Show HN →</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <span class="tag">Reddit</span>
+        <h2>r/longevity &amp; r/Biohackers</h2>
+        <div class="row">
+          <a class="btn primary" target="_blank" href="https://www.reddit.com/r/longevity/submit?url=https%3A%2F%2Fvelabio.vercel.app&title=Built%20a%20free%2C%20zero-upload%20Levine%20PhenoAge%20%26%20ApoB%20discordance%20analyzer%20(SI%20%26%20US%20labs)">发 r/longevity →</a>
+          <a class="btn ghost" target="_blank" href="https://www.reddit.com/r/Biohackers/submit?url=https%3A%2F%2Fvelabio.vercel.app&title=Free%20zero-upload%20blood%20biomarker%20tool%20(PhenoAge%2C%20TyG%2C%20Remnant-C%2C%20FIB-4)">发 r/Biohackers →</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <span class="tag gold">搜索收录 &amp; Product Hunt</span>
+        <h2>提交 sitemap.xml 吃长期免费流量</h2>
+        <div class="row">
+          <a class="btn primary" target="_blank" href="https://search.google.com/search-console">Google Search Console →</a>
+          <a class="btn ghost" target="_blank" href="https://www.producthunt.com/posts/new">Product Hunt 发布 →</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-title">二、国内爆款文案（点一下直接复制，配 launch/media/ 里的现成视频和图）</div>
+    <div class="grid">
+      <div class="card">
+        <span class="tag">小红书图文（配 xhs-slides 4张图）</span>
+        <h2>爆款笔记标题 + 正文</h2>
+        <pre id="copy-xhs">体检全正常，为什么生物年龄老了 4.1 岁？
+
+每次拿到体检单，没红箭头就以为完美？其实医院参考值是「没生病」底线，不是「老得慢」最优区间。
+
+我做了个免费、纯本地零上传的工具「岁衡 · VelaBio」：
+✅ 直接拖入体检 PDF 或粘贴文字（绝不上传隐私）
+✅ 没体检单也能 30 秒点选测衰老风险
+✅ 算出 Levine 2018 真实生物年龄 + 9 个隐藏指标（TyG/ApoB背离/FIB-4/NLR）
+✅ 还能生成黑金暗夜隐私分享卡（不含任何原值）
+
+浏览器直接打开：velabio.vercel.app
+晒图带 #岁衡生物年龄 还能免费领 30 天 Pro！
+
+#体检报告解读 #抗衰老 #生物年龄 #长寿科学 #健康管理 #效率工具</pre>
+        <div class="row">
+          <button class="btn primary" onclick="copyById('copy-xhs', this)">复制小红书文案</button>
+          <a class="btn ghost" target="_blank" href="https://creator.xiaohongshu.com/publish/publish">打开小红书创作中心 →</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <span class="tag">抖音 / 视频号（配中文 18s 竖屏 MP4）</span>
+        <h2>短视频文案</h2>
+        <pre id="copy-dy">体检报告全正常，但每天还是累？用顶级衰老论文公式（Levine PhenoAge）重新算一遍你的血检！不用注册、不用上传原件，30秒初测或直接拖入PDF就能揪出头号催老指标。评论区打「体检」或直接浏览器打开 velabio.vercel.app #体检报告 #生物年龄 #抗衰 #实用网站 #健康科普</pre>
+        <div class="row">
+          <button class="btn primary" onclick="copyById('copy-dy', this)">复制抖音/视频号文案</button>
+          <a class="btn ghost" target="_blank" href="https://creator.douyin.com/creator-micro/content/upload">打开抖音创作者中心 →</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <span class="tag gold">微信群 / 朋友圈裂变</span>
+        <h2>「PK 谁老得更慢」挑战文案</h2>
+        <pre id="copy-pk">我刚用「岁衡 · VelaBio」测完体检血检（纯本地计算不上传隐私），结果有点刺激——医院说我全正常，但生物年龄其实藏着优化空间！敢不敢把你们的体检单扔进去测一下，PK 谁老得更慢？没带体检单也能 30 秒极速初测 👉 https://velabio.vercel.app</pre>
+        <div class="row">
+          <button class="btn primary" onclick="copyById('copy-pk', this)">复制微信群 PK 文案</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <span class="tag gold">博主 30% 分销招募私信</span>
+        <h2>配 velabio-creator-collab 海报发私信</h2>
+        <pre id="copy-aff">你好！看到你的健康/健身内容质量很高，非常契合我们的工具「岁衡 · VelaBio」（https://velabio.vercel.app）——一个纯本地零上传的体检报告生物年龄分析工具。
+
+想邀你做早期合作创作者：
+1. 免费送你永久 Pro 测试账号 + 现成高清图文视频素材
+2. 粉丝通过你成交，每单直接分你 30% 实收（年卡 ¥38 / 买断 ¥90 / 诊所合作 ¥2,940）
+
+有兴趣的话我给你发专属分销入口和激活码！详情：https://velabio.vercel.app/press</pre>
+        <div class="row">
+          <button class="btn primary" onclick="copyById('copy-aff', this)">复制博主招募私信</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-title">三、本次已自动上线的所有公开阵地</div>
+    <div class="card">
+      <div class="row">
+        <a class="btn ghost" target="_blank" href="https://velabio.vercel.app">主站 velabio.vercel.app</a>
+        <a class="btn ghost" target="_blank" href="https://velabio.vercel.app/biomarkers">20 篇 SEO 指标库</a>
+        <a class="btn ghost" target="_blank" href="https://velabio.vercel.app/press">30% 分销与媒体页</a>
+        <a class="btn ghost" target="_blank" href="https://github.com/wangguo885/velabio">GitHub 开源主仓库</a>
+        <a class="btn ghost" target="_blank" href="https://github.com/wangguo885">GitHub 个人主页展位</a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    async function copyById(id, btn) {
+      const txt = document.getElementById(id).textContent;
+      await navigator.clipboard.writeText(txt);
+      const old = btn.textContent;
+      btn.textContent = '✓ 已复制！';
+      setTimeout(() => { btn.textContent = old; }, 1600);
+    }
+  </script>
+</body>
+</html>

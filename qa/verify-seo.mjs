@@ -26,12 +26,22 @@ async function run() {
     assert.ok(smXml.includes(`/biomarkers/${slug}`), `sitemap missing /biomarkers/${slug}`);
   }
   const locCount = (smXml.match(/<loc>/g) || []).length;
-  assert.ok(locCount >= 16, `Expected >= 16 sitemap URLs (incl. legal pages), found ${locCount}`);
-  for (const legal of ['/legal/privacy', '/legal/terms', '/legal/refund']) {
-    assert.ok(smXml.includes(legal), `sitemap missing ${legal}`);
-    const lr = await fetch(`${BASE}${legal}`);
-    assert.equal(lr.status, 200, `${legal} must return 200`);
+  assert.ok(locCount >= 27, `Expected >= 27 sitemap URLs (20 guides + press + pricing + legal), found ${locCount}`);
+  for (const extra of ['/press', '/legal/privacy', '/legal/terms', '/legal/refund']) {
+    assert.ok(smXml.includes(extra), `sitemap missing ${extra}`);
+    const lr = await fetch(`${BASE}${extra}`);
+    assert.equal(lr.status, 200, `${extra} must return 200`);
   }
+
+  // Embeddable SVG badge
+  const badgeRes = await fetch(`${BASE}/api/badge`);
+  assert.equal(badgeRes.status, 200, '/api/badge must return 200');
+  assert.ok((badgeRes.headers.get('content-type') || '').includes('image/svg+xml'), 'badge must be svg');
+
+  // IndexNow verification file
+  const idxRes = await fetch(`${BASE}/velabio-indexnow-9f4c2a7e8b1d.txt`);
+  assert.equal(idxRes.status, 200, 'IndexNow key file must return 200');
+  assert.equal((await idxRes.text()).trim(), 'velabio-indexnow-9f4c2a7e8b1d');
 
   // Local PDF worker served from own domain (no external CDN needed in China)
   const pdfWorker = await fetch(`${BASE}/pdf.worker.min.mjs`);

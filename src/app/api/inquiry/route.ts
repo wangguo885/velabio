@@ -6,7 +6,13 @@ import { notifyOwner } from '@/lib/server/notify';
 
 const InquirySchema = z.object({
   email: z.string().email(),
-  tier: z.enum(['founding_annual', 'founding_lifetime', 'clinic_pilot']),
+  tier: z.enum([
+    'founding_annual',
+    'founding_lifetime',
+    'clinic_pilot',
+    'affiliate_partner',
+    'referral_reward',
+  ]),
   orgName: z.string().max(120).optional().default(''),
   seats: z.number().int().min(1).max(5000).optional(),
   locale: z.enum(['zh', 'en']).optional().default('zh'),
@@ -18,6 +24,8 @@ const TIER_LABELS: Record<string, string> = {
   founding_annual: '个人 Pro 年付意向',
   founding_lifetime: '创始终身买断意向',
   clinic_pilot: '诊所 / 企业试点合作',
+  affiliate_partner: '创作者 / 私教 30% 分销申请',
+  referral_reward: '晒分享卡领 30 天 Pro 审核',
 };
 
 export async function POST(req: Request) {
@@ -62,6 +70,10 @@ export async function POST(req: Request) {
     issueCommand:
       data.tier === 'clinic_pilot'
         ? `npm run issue-key -- --email ${data.email} --tier clinic --brand "${data.orgName || 'PartnerClinic'}"`
+        : data.tier === 'referral_reward'
+        ? `npm run issue-key -- --email ${data.email} --tier pro_annual --days 30`
+        : data.tier === 'affiliate_partner'
+        ? `npm run issue-key -- --email ${data.email} --tier pro_lifetime`
         : undefined,
   });
 
